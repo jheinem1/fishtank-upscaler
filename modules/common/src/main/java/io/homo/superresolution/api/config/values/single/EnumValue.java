@@ -63,7 +63,12 @@ public class EnumValue<T extends Enum<T>> extends ConfigValue<T> {
             return enumClass.cast(value);
         }
         if (value instanceof String) {
-            return Enum.valueOf(enumClass, (String) value);
+            try {
+                return Enum.valueOf(enumClass, (String) value);
+            } catch (IllegalArgumentException unknownName) {
+                // Only this value falls back to its default; the rest of the file is kept.
+                return null;
+            }
         }
         return null;
     }

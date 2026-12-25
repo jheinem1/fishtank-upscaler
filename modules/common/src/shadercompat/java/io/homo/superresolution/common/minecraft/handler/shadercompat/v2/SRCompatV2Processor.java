@@ -21,16 +21,14 @@ package io.homo.superresolution.common.minecraft.handler.shadercompat.v2;
 import io.homo.superresolution.api.AbstractAlgorithm;
 import io.homo.superresolution.api.SuperResolutionAPI;
 import io.homo.superresolution.api.registry.AlgorithmDescription;
-import io.homo.superresolution.api.registry.AlgorithmRegistry;
-import io.homo.superresolution.core.RenderSystems;
 import io.homo.superresolution.core.graphics.impl.pipeline.ComputePipeline;
 import io.homo.superresolution.core.graphics.impl.shader.IShaderProgram;
 import io.homo.superresolution.core.graphics.impl.shader.ShaderDescription;
 import io.homo.superresolution.core.graphics.impl.shader.ShaderSource;
 import io.homo.superresolution.core.graphics.impl.shader.ShaderType;
 import io.homo.superresolution.core.utils.FileReadHelper;
+import io.homo.superresolution.common.minecraft.handler.shadercompat.AlgorithmMacros;
 import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.config.enums.DLSSRenderPreset;
 import io.homo.superresolution.common.minecraft.handler.RenderHandlerManager;
 import io.homo.superresolution.common.minecraft.handler.shadercompat.MacroRegistrar;
 import io.homo.superresolution.common.minecraft.handler.shadercompat.SRCompatProcessor;
@@ -77,12 +75,7 @@ public class SRCompatV2Processor implements SRCompatProcessor {
 
     @Override
     public boolean needsPreProcessMotionVectors(SRShaderCompatData config, AbstractAlgorithm algorithm, AlgorithmDescription<?> description) {
-        if (
-                description.equals(AlgorithmDescriptions.FSR) ||
-                        description.equals(AlgorithmDescriptions.DLSS) ||
-                        description.equals(AlgorithmDescriptions.DLSSRR) ||
-                        description.equals(AlgorithmDescriptions.XESS)
-        ) {
+        if (description.equals(AlgorithmDescriptions.FSR)) {
             return false;
         }else {
             return IrisShaderCompatUtils.getCurrentConfig()
@@ -117,12 +110,7 @@ public class SRCompatV2Processor implements SRCompatProcessor {
 
     @Override
     public Vector2f adaptJitterForShaderpack(Vector2f rawJitter, AbstractAlgorithm algorithm, SRShaderCompatData config, AlgorithmDescription<?> description) {
-        if (
-                description.equals(AlgorithmDescriptions.FSR) ||
-                        description.equals(AlgorithmDescriptions.DLSS) ||
-                        description.equals(AlgorithmDescriptions.DLSSRR) ||
-                        description.equals(AlgorithmDescriptions.XESS)
-        ) {
+        if (description.equals(AlgorithmDescriptions.FSR)) {
             return rawJitter.mul(1, -1);
         }else {
             return rawJitter;
@@ -197,24 +185,12 @@ public class SRCompatV2Processor implements SRCompatProcessor {
         return rawExposure;
     }
 
-
     @Override
     public void registerMacros(MacroRegistrar r, AbstractAlgorithm algorithm, AlgorithmDescription<?> description) {
         // region V1
         r.registerMacro("SR_INSTALLED", "1");
 
-        Map<AlgorithmDescription<?>, Integer> idMap = new HashMap<>();
-        List<AlgorithmDescription<?>> algorithms = new ArrayList<>(AlgorithmRegistry.getAlgorithmMap().values());
-
-        AlgorithmRegistry.getAlgorithmMap().values().forEach((desc) -> {
-            int id = algorithms.indexOf(desc) + 0x546F0;
-            idMap.put(desc, id);
-            r.registerMacro("SR_ALGO_" + desc.codeName.toUpperCase(), Integer.toString(id));
-        });
-
-        Arrays.stream(DLSSRenderPreset.values()).toList().forEach((preset) -> {
-            r.registerMacro("SR_ALGO_DLSS_RENDERPRESET_" + preset.toString(), Integer.toString(preset.getCode()));
-        });
+        AlgorithmMacros.register(r::registerMacro);
 
         if (IrisShaderCompatUtils.isUpscaleEnabledForPack()) {
             AlgorithmDescription<?> selectedAlgorithm = description != null
@@ -224,10 +200,9 @@ public class SRCompatV2Processor implements SRCompatProcessor {
             r.registerMacro("SR_DISABLE", "0");
             r.registerMacro("SR_ALGO_SUPPORTS_JITTER",
                     AlgorithmManager.supportsJitter(selectedAlgorithm) ? "1" : "0");
-            r.registerMacro("SR_USING_ALGO", Integer.toString(
-                    idMap.get(selectedAlgorithm)));
+            r.registerMacro("SR_USING_ALGO", AlgorithmMacros.runningId(selectedAlgorithm));
             r.registerMacro("SR_SHOULD_APPLY_SCALE", "1");
-            r.registerMacro("SR_SHOULD_APPLY_JITTER", IrisShaderCompatUtils.shouldApplyJitter(selectedAlgorithm, false) ? "1" : "0");
+            r.registerMacro("SR_SHOULD_APPLY_JITTER", "1");
             r.registerMacro("SR_SCALED_WIDTH",
                     Integer.toString(SuperResolutionAPI.getRenderWidth()));
             r.registerMacro("SR_SCALED_HEIGHT",
@@ -243,10 +218,6 @@ public class SRCompatV2Processor implements SRCompatProcessor {
 
             r.registerMacro("SR_JITTER_SEQUENCE_LENGTH",
                     Integer.toString(AlgorithmManager.getConfiguredJitterSequenceLength()));
-            r.registerMacro("SR_ALGO_DLSS_RENDERPRESET",
-                    selectedAlgorithm.equals(AlgorithmDescriptions.DLSS) ?
-                            Integer.toString(SuperResolutionConfig.SPECIAL.DLSS.RENDER_PRESET.get().getCode()) :
-                            "0");
         } else {
             r.registerMacro("SR_ENABLE", "0");
             r.registerMacro("SR_DISABLE", "1");

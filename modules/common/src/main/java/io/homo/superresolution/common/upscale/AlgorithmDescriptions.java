@@ -18,29 +18,17 @@
 
 package io.homo.superresolution.common.upscale;
 
-import io.homo.superresolution.api.QualityPreset;
-import io.homo.superresolution.api.platform.OperatingSystem;
-import io.homo.superresolution.api.platform.OperatingSystemType;
-import io.homo.superresolution.api.platform.Platform;
-import io.homo.superresolution.api.platform.SystemArchitecture;
 import io.homo.superresolution.api.registry.AlgorithmDescription;
 import io.homo.superresolution.api.registry.AlgorithmRegistry;
-import io.homo.superresolution.api.registry.ExtraResource;
-import io.homo.superresolution.api.registry.ExtraResources;
-import io.homo.superresolution.api.utils.Requirement;
-import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.upscale.algo.dlss.DLSS;
-import io.homo.superresolution.common.upscale.algo.dlss.NgxDlssLatestProvider;
-import io.homo.superresolution.common.upscale.algo.dlssrr.DLSSRR;
 import io.homo.superresolution.common.upscale.algo.ffxfsr.FfxFSR;
 import io.homo.superresolution.common.upscale.algo.none.None;
-import io.homo.superresolution.common.upscale.algo.xess.XeSS;
-import io.homo.superresolution.core.graphics.opengl.Gl;
-import net.minecraft.network.chat.Component;
+import io.homo.superresolution.api.utils.Requirement;
+import io.homo.superresolution.api.platform.OperatingSystem;
+import io.homo.superresolution.api.platform.OperatingSystemType;
+import io.homo.superresolution.api.platform.SystemArchitecture;
 
-import java.util.List;
-
-import static io.homo.superresolution.srapi.SRRenderApiType.*;
+import static io.homo.superresolution.srapi.SRRenderApiType.OPENGL;
+import static io.homo.superresolution.srapi.SRRenderApiType.VULKAN;
 
 public class AlgorithmDescriptions {
     public static final AlgorithmDescription<None> NONE = AlgorithmDescription.builder(None.class)
@@ -48,40 +36,16 @@ public class AlgorithmDescriptions {
             .codeName("none")
             .displayName("None")
             .graphicsPath(OPENGL, OPENGL)
-            .graphicsPath(VULKAN, VULKAN)
             .requirement(Requirement.nothing())
             .build();
-    private static final List<QualityPreset> FSR_QUALITY_PRESETS = List.of(
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.fsr.aa"))
-                    .setCodeName("fsr_aa")
-                    .setUpscaleRatio(1f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.fsr.quality"))
-                    .setCodeName("fsr_quality")
-                    .setUpscaleRatio(1.5f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.fsr.balanced"))
-                    .setCodeName("fsr_balanced")
-                    .setUpscaleRatio(1.7f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.fsr.performance"))
-                    .setCodeName("fsr_performance")
-                    .setUpscaleRatio(2.0f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.fsr.ultra_performance"))
-                    .setCodeName("fsr_ultra_performance")
-                    .setUpscaleRatio(3.0f)
-    );
+    /** Minecraft's OpenGL frame goes in and out; FSR itself runs on Vulkan. Only Linux x86-64 has been verified. */
     public static final AlgorithmDescription<FfxFSR> FSR = AlgorithmDescription.builder(FfxFSR.class)
             .briefName("AMD FSR")
             .codeName("fsr")
             .displayName("AMD FidelityFX Super Resolution")
             .graphicsPath(OPENGL, VULKAN)
-            .graphicsPath(VULKAN, VULKAN)
             .requirement(
                     Requirement.nothing()
-                            .addSupportedOS(new OperatingSystem(SystemArchitecture.X86_64, OperatingSystemType.WINDOWS))
                             .addSupportedOS(new OperatingSystem(SystemArchitecture.X86_64, OperatingSystemType.LINUX))
                             .requiredGlExtension("GL_EXT_memory_object")
                             .requiredGlExtension("GL_EXT_semaphore")
@@ -90,209 +54,13 @@ public class AlgorithmDescriptions {
                             .requireVulkan(true)
             )
             .supportJitter(true)
-            .qualityPresets(FSR_QUALITY_PRESETS)
-            .customUpscaleRatio(true)
             .build();
-    private static final List<QualityPreset> XESS_QUALITY_PRESETS = List.of(
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.xess.ultra_performance"))
-                    .setCodeName("xess_ultra_performance")
-                    .setUpscaleRatio(3.0f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.xess.performance"))
-                    .setCodeName("xess_performance")
-                    .setUpscaleRatio(2.3f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.xess.balanced"))
-                    .setCodeName("xess_balanced")
-                    .setUpscaleRatio(2.0f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.xess.quality"))
-                    .setCodeName("xess_quality")
-                    .setUpscaleRatio(1.7f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.xess.ultra_quality"))
-                    .setCodeName("xess_ultra_quality")
-                    .setUpscaleRatio(1.5f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.xess.ultra_quality_plus"))
-                    .setCodeName("xess_ultra_quality_plus")
-                    .setUpscaleRatio(1.3f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.xess.native_aa"))
-                    .setCodeName("xess_native_aa")
-                    .setUpscaleRatio(1.0f)
-    );
-    public static final AlgorithmDescription<XeSS> XESS = AlgorithmDescription.builder(XeSS.class)
-            .briefName("Intel XeSS")
-            .codeName("xess")
-            .displayName("Intel Xe Super Sampling")
-            .graphicsPath(OPENGL, VULKAN)
-            .graphicsPath(VULKAN, VULKAN)
-            .requirement(
-                    Requirement.nothing()
-                            .addSupportedOS(new OperatingSystem(SystemArchitecture.X86_64, OperatingSystemType.WINDOWS))
-                            .requiredGlExtension("GL_EXT_memory_object")
-                            .requiredGlExtension("GL_EXT_semaphore")
-                            .glMajorVersion(4)
-                            .glMinorVersion(6)
-                            .requireVulkan(true)
-            )
-            .extraResources(
-                    ExtraResources.builder()
-                            .add(ExtraResource.builder("libxess.dll")
-                                    .addRemote(
-                                            () -> "https://raw.githubusercontent.com/intel/xess/refs/heads/main/bin/libxess.dll",
-                                            "Github"
-                                    )
-                                    .addRemote(
-                                            () -> "https://api.fuukir.cn/dl/sr/libxess.dll",
-                                            "Mirror"
-                                    )
-                                    .addRemote(
-                                            () -> "https://cnb.cool/187J3X1-114514/mc-superresolution/-/releases/download/assets/libxess.dll",
-                                            "Mirror (CNB)"
-                                    )
-                                    .build()
-                            )
-                            .build()
-            )
-            .supportJitter(true)
-            .qualityPresets(XESS_QUALITY_PRESETS)
-            .customUpscaleRatio(false)
-            .build();
-    private static final List<QualityPreset> DLSS_QUALITY_PRESETS = List.of(
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.dlss.ultra_performance"))
-                    .setCodeName("dlss_ultra_performance")
-                    .setUpscaleRatio(3.0f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.dlss.performance"))
-                    .setCodeName("dlss_performance")
-                    .setUpscaleRatio(2.0f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.dlss.balanced"))
-                    .setCodeName("dlss_balanced")
-                    .setUpscaleRatio(1.724f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.dlss.quality"))
-                    .setCodeName("dlss_quality")
-                    .setUpscaleRatio(1.5f),
-            new QualityPreset()
-                    .setName(Component.translatable("superresolution.algo.preset.dlss.dlaa"))
-                    .setCodeName("dlss_dlaa")
-                    .setUpscaleRatio(1.0f)
-    );
-    public static final AlgorithmDescription<DLSS> DLSS = AlgorithmDescription.builder(DLSS.class)
-            .briefName("NVIDIA DLSS")
-            .codeName("dlss")
-            .displayName("NVIDIA DLSS")
-            .graphicsPath(OPENGL, VULKAN)
-            .graphicsPath(VULKAN, VULKAN)
-            .requirement(
-                    Requirement.nothing()
-                            .addSupportedOS(new OperatingSystem(SystemArchitecture.X86_64, OperatingSystemType.WINDOWS))
-                            .addSupportedOS(new OperatingSystem(SystemArchitecture.X86_64, OperatingSystemType.LINUX))
-                            .requiredGlExtension("GL_EXT_memory_object")
-                            .requiredGlExtension("GL_EXT_semaphore")
-                            .glMajorVersion(4)
-                            .glMinorVersion(6)
-                            .requireVulkan(true)
-            )
-            .extraResources(
-                    Platform.currentPlatform.getOS().type == OperatingSystemType.WINDOWS
-                            ? ExtraResources.builder()
-                            .add(ExtraResource.builder("nvngx_dlss.dll")
-                                    .addRemote(
-                                            NgxDlssLatestProvider.getInstance(),
-                                            "NVIDIA NGX (Latest)"
-                                    )
-                                    .addRemote(
-                                            () -> "https://raw.githubusercontent.com/NVIDIA/DLSS/refs/heads/main/lib/Windows_x86_64/rel/nvngx_dlss.dll",
-                                            "Github"
-                                    )
-                                    .addRemote(
-                                            () -> "https://api.fuukir.cn/dl/sr/nvngx_dlss.dll",
-                                            "Mirror"
-                                    )
-                                    .addRemote(
-                                            () -> "https://cnb.cool/187J3X1-114514/mc-superresolution/-/releases/download/assets/nvngx_dlss.dll",
-                                            "Mirror (CNB)"
-                                    )
-                                    .build()
-                            )
-                            .build()
-                            : ExtraResources.builder()
-                            .add(ExtraResource.builder("libnvidia-ngx-dlss.so.310.7.0")
-                                    .addRemote(
-                                            () -> "https://raw.githubusercontent.com/NVIDIA/DLSS/a291cc7d2cc642a51566f3dfd5376f635cd1b284/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.7.0",
-                                            "Github"
-                                    )
-                                    .build()
-                            )
-                            .build()
-            )
-            .supportJitter(true)
-            .qualityPresets(DLSS_QUALITY_PRESETS)
-            .customUpscaleRatio(false)
-            .build();
-    public static final AlgorithmDescription<DLSSRR> DLSSRR = AlgorithmDescription.builder(DLSSRR.class)
-            .briefName("NVIDIA DLSS-RR")
-            .codeName("dlssrr")
-            .displayName("NVIDIA DLSS Ray Reconstruction")
-            .graphicsPath(OPENGL, VULKAN)
-            .graphicsPath(VULKAN, VULKAN)
-            .requirement(
-                    Requirement.nothing()
-                            .addSupportedOS(new OperatingSystem(SystemArchitecture.X86_64, OperatingSystemType.WINDOWS))
-                            .addSupportedOS(new OperatingSystem(SystemArchitecture.X86_64, OperatingSystemType.LINUX))
-                            .requiredGlExtension("GL_EXT_memory_object")
-                            .requiredGlExtension("GL_EXT_semaphore")
-                            .glMajorVersion(4)
-                            .glMinorVersion(6)
-                            .requireVulkan(true)
-            )
-            .extraResources(
-                    Platform.currentPlatform.getOS().type == OperatingSystemType.WINDOWS
-                            ? ExtraResources.builder()
-                            .add(ExtraResource.builder("nvngx_dlssd.dll")
-                                    .addRemote(
-                                            NgxDlssLatestProvider.getInstance(NgxDlssLatestProvider.NgxModel.DLSSD),
-                                            "NVIDIA NGX (Latest)"
-                                    )
-                                    .addRemote(
-                                            () -> "https://api.fuukir.cn/dl/sr/nvngx_dlssd.dll",
-                                            "Mirror"
-                                    )
-                                    .addRemote(
-                                            () -> "https://raw.githubusercontent.com/NVIDIA/DLSS/refs/heads/main/lib/Windows_x86_64/rel/nvngx_dlssd.dll",
-                                            "Github"
-                                    )
-                                    .build()
-                            )
-                            .build()
-                            : ExtraResources.builder()
-                            .add(ExtraResource.builder("libnvidia-ngx-dlssd.so.310.7.0")
-                                    .addRemote(
-                                            () -> "https://raw.githubusercontent.com/NVIDIA/DLSS/a291cc7d2cc642a51566f3dfd5376f635cd1b284/lib/Linux_x86_64/rel/libnvidia-ngx-dlssd.so.310.7.0",
-                                            "Github"
-                                    )
-                                    .build()
-                            )
-                            .build()
-            )
-            .supportJitter(true)
-            .qualityPresets(DLSS_QUALITY_PRESETS)
-            .customUpscaleRatio(false)
-            .build();
+
+    private AlgorithmDescriptions() {
+    }
 
     public static void registryAlgorithms() {
         AlgorithmRegistry.registry(NONE);
         AlgorithmRegistry.registry(FSR);
-        AlgorithmRegistry.registry(XESS);
-        AlgorithmRegistry.registry(DLSS);
-        if (SuperResolutionConfig.isEnableDlssRayReconstruction()) {
-            AlgorithmRegistry.registry(DLSSRR);
-        }
     }
 }

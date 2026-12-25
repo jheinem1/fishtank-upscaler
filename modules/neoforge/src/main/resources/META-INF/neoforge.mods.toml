@@ -1,63 +1,81 @@
 modLoader = "javafml"
 loaderVersion = "*"
-issueTrackerURL = "https://github.com/187J3X1-114514/superresolution/issues"
+issueTrackerURL = "https://github.com/jheinem1/fishtank-upscaler/issues"
 license = "GPL-3.0"
 
+# The mod id is inherited from Super Resolution on purpose: shader packs and companion mods look it up,
+# and it stops both mods from being loaded together.
 [[mods]]
 modId = "super_resolution"
 version = "${version}"
-displayName = "Super Resolution"
-authors = "187J3X1"
+displayName = "Fishtank Upscaler"
+displayURL = "https://github.com/jheinem1/fishtank-upscaler"
+authors = "187J3X1 (Super Resolution), Fishtank Upscaler contributors"
+credits = "Unofficial fork of Super Resolution by 187J3X1. FSR 3.1 is from the AMD FidelityFX SDK. Not affiliated with or endorsed by either."
 description = '''
-喵
+FSR 3.1 for Iris shader packs that support it, on Minecraft 1.21.1, NeoForge and 64-bit Linux.
+Unofficial, reduced fork of Super Resolution.
 '''
-logoFile = "assets/super_resolution/textures/gui/logo.png"
 
 [[dependencies.super_resolution]]
-modId = "minecraft"
-mandatory = true
-versionRange = "${versionRange}"
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,21.2)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.super_resolution]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.super_resolution]]
+modId = "iris"
+type = "optional"
+versionRange = "[1.8,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.super_resolution]]
 modId = "resolutioncontrol-plus-plus"
-type = "INCOMPATIBLE"
+type = "incompatible"
 versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.super_resolution]]
 modId = "resolutioncontrol-plus"
-type = "INCOMPATIBLE"
+type = "incompatible"
 versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.super_resolution]]
 modId = "resolutioncontrol"
-type = "INCOMPATIBLE"
+type = "incompatible"
 versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.super_resolution]]
 modId = "renderscale"
-type = "INCOMPATIBLE"
+type = "incompatible"
 versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.super_resolution]]
 modId = "gpu_booster"
-type = "INCOMPATIBLE"
+type = "incompatible"
 versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.super_resolution]]
 modId = "gpu_tape"
-type = "INCOMPATIBLE"
+type = "incompatible"
 versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"
@@ -66,18 +84,14 @@ side = "BOTH"
 "mixin.features.render.gui.debug" = false
 "mixin.workarounds" = false
 
-#[modproperties.super_resolution]
-#"sodium:config_api_user" = "io.homo.superresolution.neoforge.compat.sodium.SodiumConfigBuilder"
-
 [[mixins]]
 config = "super_resolution.mixins.json"
-[[mixins]]
-config = "super_resolution.hack.mixins.json"
-[[mixins]]
-config = "super_resolution-neoforge.mixins.json"
+
 [[mixins]]
 config = "super_resolution-neoforge-compat.mixins.json"
+
 [[mixins]]
 config = "super_resolution_irisapi.mixins.json"
+
 [[mixins]]
 config = "super_resolution.shadercompat.mixins.json"

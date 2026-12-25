@@ -26,14 +26,11 @@ import io.homo.superresolution.api.event.LevelRenderStartEvent;
 import io.homo.superresolution.common.SuperResolution;
 import io.homo.superresolution.common.config.SuperResolutionConfig;
 import io.homo.superresolution.common.minecraft.CallType;
-import io.homo.superresolution.common.minecraft.B3DVulkanBridge;
 import io.homo.superresolution.common.minecraft.GameFrameIndex;
 import io.homo.superresolution.common.minecraft.MinecraftRenderTargetWrapper;
 import io.homo.superresolution.common.minecraft.MinecraftUtils;
 import io.homo.superresolution.common.minecraft.MinecraftWindow;
 import io.homo.superresolution.common.mixin.core.accessor.MinecraftAccessor;
-import io.homo.superresolution.common.presentation.PresentationBackendManager;
-import io.homo.superresolution.common.upscale.AlgorithmDescriptions;
 import io.homo.superresolution.common.workmode.SRWorkModeManager;
 import io.homo.superresolution.common.workmode.SRWorkModeProvider;
 import io.homo.superresolution.core.graphics.impl.framebuffer.IBindableFrameBuffer;
@@ -51,30 +48,21 @@ public class RenderHandlerManager {
     private static IMinecraftRenderHandler handler;
     private static String handlerProviderId;
     private static IBindableFrameBuffer originRenderTarget;
-    private static boolean isB3DVulkan;
 
     private static boolean needResize;
     public static void initialize() {
         RenderSystem.assertOnRenderThread();
         minecraft = Minecraft.getInstance();
-        isB3DVulkan = B3DVulkanBridge.isB3DVulkanBackend();
         originRenderTarget = MinecraftRenderTargetWrapper.of(MinecraftUtils.getMainRenderTarget());
-        if (isB3DVulkan) {
-            return;
-        }
         updateHandler();
     }
 
     public static void resize() {
-        if (isB3DVulkan) {
-            return;
-        }
         updateHandler();
         if (handler != null) {
             handler.resize();
         }
     }
-
 
     private static boolean needUpdateHandler(SRWorkModeProvider provider) {
         if (provider == null) {
@@ -84,9 +72,6 @@ public class RenderHandlerManager {
     }
 
     public static void updateHandler() {
-        if (isB3DVulkan) {
-            return;
-        }
         SRWorkModeProvider provider = SRWorkModeManager.getCurrentProvider();
         if (!needUpdateHandler(provider)) {
             return;
@@ -107,12 +92,8 @@ public class RenderHandlerManager {
     }
 
     public static void onFrameBegin() {
-        if (isB3DVulkan) {
-            return;
-        }
         if (needResize) {
             MinecraftUtils.resize();
-            PresentationBackendManager.flushCapturedFrame();
             SuperResolution.getCurrentAlgorithm().resize(
                     RenderHandlerManager.getScreenWidth(),
                     RenderHandlerManager.getScreenHeight()
@@ -127,9 +108,6 @@ public class RenderHandlerManager {
     }
 
     public static void onRenderWorldBegin(CallType type) {
-        if (isB3DVulkan) {
-            return;
-        }
         updateHandler();
         if (handler == null) {
             return;
@@ -146,9 +124,6 @@ public class RenderHandlerManager {
     }
 
     public static void onRenderWorldEnd(CallType type) {
-        if (isB3DVulkan) {
-            return;
-        }
         if (type == CallType.LEVEL_RENDERER) {
             isRenderingWorld = false;
         }
@@ -165,21 +140,12 @@ public class RenderHandlerManager {
     }
 
     public static void onRenderHandBegin() {
-        if (isB3DVulkan) {
-            return;
-        }
     }
 
     public static void onRenderHandEnd() {
-        if (isB3DVulkan) {
-            return;
-        }
     }
 
     public static void onProcessPostChain(PostChain postChain) {
-        if (isB3DVulkan) {
-            return;
-        }
         updateHandler();
         if (handler == null) {
             return;
@@ -195,9 +161,7 @@ public class RenderHandlerManager {
         if (renderTarget == null) {
             throw new RuntimeException();
         }
-        #if MC_VER < MC_26_2
         ((MinecraftAccessor) Minecraft.getInstance()).setRenderTarget(renderTarget);
-        #endif
     }
 
     public static float getCurrentScaleFactor() {
@@ -205,13 +169,7 @@ public class RenderHandlerManager {
     }
 
     public static float getScaleFactor() {
-        if (AlgorithmDescriptions.NONE.equals(SuperResolutionConfig.getUpscaleAlgorithm())
-                && SRWorkModeManager.getCurrentState().supportsFrameGeneration()) {
-            return 1;
-        }
-        boolean enabled = B3DVulkanBridge.isB3DVulkanBackend()
-                ? SuperResolutionConfig.isEnableUpscaleOriginal() : SuperResolutionConfig.isEnableUpscale();
-        return enabled ? SuperResolutionConfig.getRenderScaleFactor() : 1;
+        return SuperResolutionConfig.isEnableUpscale() ? SuperResolutionConfig.getRenderScaleFactor() : 1;
     }
 
     public static int getRenderHeight() {
@@ -245,9 +203,6 @@ public class RenderHandlerManager {
     }
 
     public static IBindableFrameBuffer getOriginRenderTarget() {
-        if (isB3DVulkan) {
-            originRenderTarget = MinecraftRenderTargetWrapper.of(MinecraftUtils.getMainRenderTarget());
-        }
         return originRenderTarget;
     }
 

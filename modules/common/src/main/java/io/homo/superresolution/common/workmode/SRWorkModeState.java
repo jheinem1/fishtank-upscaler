@@ -32,7 +32,6 @@ public record SRWorkModeState(
         @Nullable String motionVectorPreprocessingFunction,
         boolean shaderPackInUse,
         boolean shaderPackLoading,
-        boolean supportsFrameGeneration,
         List<String> disabledAlgorithms
 ) {
     public static SRWorkModeState defaults() {
@@ -41,7 +40,6 @@ public record SRWorkModeState(
                 TextureFormat.RGBA16F,
                 null,
                 IrisCompatHelper.hasActiveShaderpack(),
-                false,
                 false,
                 Collections.emptyList()
         );

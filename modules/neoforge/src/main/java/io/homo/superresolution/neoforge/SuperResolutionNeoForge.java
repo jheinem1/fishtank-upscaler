@@ -18,46 +18,20 @@
 
 package io.homo.superresolution.neoforge;
 
-import io.homo.superresolution.api.platform.Platform;
 import io.homo.superresolution.common.SuperResolution;
-import io.homo.superresolution.common.SuperResolutionKeyMapping;
 import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.gui.ConfigScreenBuilder;
-import io.homo.superresolution.neoforge.compat.sodium.SodiumOptionScreen;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.neoforge.common.NeoForge;
-
 
 @Mod(value = SuperResolution.MOD_ID, dist = Dist.CLIENT)
 public final class SuperResolutionNeoForge {
     public SuperResolutionNeoForge(ModContainer container) {
         SuperResolutionConfig.SPEC.load();
-        ModLoadingContext.get().registerExtensionPoint(IConfigScreenFactory.class, () -> (mc, screen) -> ConfigScreenBuilder.create().buildConfigScreen(screen));
-        if (Platform.currentPlatform.isModLoaded("sodiumoptionsapi")) {
-            SodiumOptionScreen.register();
-        }
-        SuperResolution.registerEvents();
-        if (container.getEventBus() != null){
-            container.getEventBus().addListener(SuperResolutionNeoForge::onClientSetup);
-            container.getEventBus().addListener(SuperResolutionNeoForge::registerBindings);
-        }
+        ModLoadingContext.get().registerExtensionPoint(IConfigScreenFactory.class, () -> (mc, screen) -> new UpscalerScreen(screen));
         SuperResolution.onClientSetup();
     }
 
-    @SubscribeEvent
-    public static void registerBindings(RegisterKeyMappingsEvent event) {
-        event.register(SuperResolutionKeyMapping.OPENGUI_KEYMAPPING);
-    }
-
-    @SubscribeEvent
-    public static void onClientSetup(FMLClientSetupEvent event) {
-
-    }
 }

@@ -34,9 +34,6 @@ public class IrisReflectionUtils {
     private static volatile Field computesField;
     private static volatile Field stageReadsFromAltField;
 
-    private static volatile Class<?> mc1201_passClazz;
-    private static volatile Field mc1201_stageReadsFromAltField;
-
     private static volatile Field customUniform_variablesField;
     private static volatile Field customUniform_uniformOrderField;
 
@@ -58,11 +55,6 @@ public class IrisReflectionUtils {
                         stageReadsFromAltField.setAccessible(true);
                         customUniform_variablesField.setAccessible(true);
                         customUniform_uniformOrderField.setAccessible(true);
-                        try {
-                            mc1201_passClazz = Class.forName("io.homo.irisapi.pipeline.mc1201.NewCompositeRenderer$Pass");
-                            mc1201_stageReadsFromAltField = mc1201_passClazz.getDeclaredField("stageReadsFromAlt");
-                            mc1201_stageReadsFromAltField.setAccessible(true);
-                        }catch (Throwable e){}
                         initialized = true;
                     } catch (Throwable e) {
                         throw new RuntimeException("Failed to initialize IrisReflectionUtils", e);
@@ -90,26 +82,9 @@ public class IrisReflectionUtils {
         }
     }
 
-    #if MC_VER >= MC_26_3
-    public static void setCompositePassReadsFromAlt(Object pass, ImmutableSet<Integer> readsFromAlt) {
-        ensureInitialized();
-        try {
-            stageReadsFromAltField.set(pass, readsFromAlt);
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException("Cannot record the compute pass's read targets", e);
-        }
-    }
-    #endif
-
     public static ImmutableSet<Integer> getCompositePassStateReadsFromAlt(Object object) {
         ensureInitialized();
         try {
-            if (mc1201_passClazz != null){
-                if (mc1201_passClazz.isInstance(object)){
-                    ImmutableSet<Integer> stageReadsFromAlt = (ImmutableSet<Integer>) mc1201_stageReadsFromAltField.get(object);
-                    return Objects.requireNonNullElseGet(stageReadsFromAlt, ImmutableSet::of);
-                }
-            }
             ImmutableSet<Integer> stageReadsFromAlt = (ImmutableSet<Integer>) stageReadsFromAltField.get(object);
             return Objects.requireNonNullElseGet(stageReadsFromAlt, ImmutableSet::of);
         } catch (IllegalAccessException e) {

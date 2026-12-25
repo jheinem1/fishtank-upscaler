@@ -19,38 +19,11 @@
 package io.homo.superresolution.common.config.special;
 
 import io.homo.superresolution.api.config.ModConfigSpecBuilder;
-import io.homo.superresolution.common.upscale.AlgorithmDescriptions;
-import io.homo.superresolution.core.impl.Pair;
-
-import java.util.HashMap;
-import java.util.Map;
 
 public class SpecialConfigs {
-    public FSR1SpecialConfig FSR1;
-    public FSR2SpecialConfig FSR2;
-    public FSRSpecialConfig FSR;
-    public DLSSSpecialConfig DLSS;
-    public DLSSRRSpecialConfig DLSSRR;
-    public SGSR2SpecialConfig SGSR2;
-    public SGSR1SpecialConfig SGSR1;
-
-    public transient Map<String, Pair<SpecialConfig, String>> description = new HashMap<>();
+    public final FSRSpecialConfig FSR;
 
     public SpecialConfigs(ModConfigSpecBuilder builder) {
-        builder.comment("special", "Algorithm special configuration");
-        FSR1 = new FSR1SpecialConfig(builder);
-        FSR2 = new FSR2SpecialConfig(builder);
         FSR = new FSRSpecialConfig(builder);
-        DLSS = new DLSSSpecialConfig(builder);
-        DLSSRR = new DLSSRRSpecialConfig(builder);
-        SGSR2 = new SGSR2SpecialConfig(builder);
-        SGSR1 = new SGSR1SpecialConfig(builder);
-        description.put("fsr1", Pair.of(FSR1, "AMD FidelityFX Super Resolution 1"));
-        description.put("fsr2", Pair.of(FSR2, "AMD FidelityFX Super Resolution 2 (Legacy)"));
-        description.put("fsr", Pair.of(FSR, AlgorithmDescriptions.FSR.getDisplayName()));
-        description.put("dlss", Pair.of(DLSS, AlgorithmDescriptions.DLSS.getDisplayName()));
-        description.put("dlssrr", Pair.of(DLSSRR, AlgorithmDescriptions.DLSSRR.getDisplayName()));
-        description.put("sgsr2", Pair.of(SGSR2, "Snapdragon™ Game Super Resolution 2"));
-        description.put("sgsr1", Pair.of(SGSR1, "Snapdragon™ Game Super Resolution 1"));
     }
 }

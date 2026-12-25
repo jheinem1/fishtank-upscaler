@@ -27,16 +27,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(LevelRenderer.class)
 public interface LevelRendererAccessor {
-    #if MC_VER < MC_1_21_4
     @Accessor(value = "entityEffect")
     PostChain getEntityEffect();
 
-    #endif
-    #if MC_VER < MC_1_21_4
     @Accessor(value = "entityTarget")
-    #else
-    @Accessor(value = "entityOutlineTarget")
-    #endif
     RenderTarget getEntityRenderTarget();
 
 }

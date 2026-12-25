@@ -18,9 +18,6 @@
 
 package io.homo.superresolution.common.compat.iris;
 
-import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.workmode.SRWorkModeManager;
-
 import java.lang.reflect.Field;
 import java.util.Optional;
 
@@ -31,15 +28,6 @@ public final class IrisCompatHelper {
     private static volatile Field currentShaderpack;
 
     private IrisCompatHelper() {
-    }
-
-    public static boolean isCandidateEligible() {
-        return SuperResolutionConfig.isUnstableIncompatibleShaderSupportEnabledAtStartup()
-                && hasActiveShaderpack();
-    }
-
-    public static boolean isHackSelected() {
-        return SRWorkModeManager.isCurrentMode(SRWorkModeManager.HACK);
     }
 
     public static boolean hasActiveShaderpack() {

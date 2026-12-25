@@ -27,12 +27,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(value = Minecraft.class)
 public interface MinecraftAccessor {
-    #if MC_VER < MC_26_2
     @Mutable
     @Accessor(value = "mainRenderTarget")
     void setRenderTarget(RenderTarget renderTarget);
 
-    #endif
     @Accessor(value = "level")
     ClientLevel getLevel();
 }

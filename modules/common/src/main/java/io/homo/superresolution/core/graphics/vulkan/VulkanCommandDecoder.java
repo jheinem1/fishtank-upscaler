@@ -204,7 +204,7 @@ public class VulkanCommandDecoder implements ICommandDecoder {
     public void declareExternalResource(ITexture texture, ResourceAccessType currentState) {
         if (!(texture instanceof VulkanExternalTexture ext)) {
             throw new IllegalArgumentException(
-                    "declareExternalResource: 仅允许外部导入纹理 (VulkanExternalTexture)");
+                    "declareExternalResource: only externally imported textures are allowed (VulkanExternalTexture)");
         }
         VulkanResourceState state = vkStateFor(currentState);
         if (ext.isFixedLayout()) {
@@ -218,7 +218,7 @@ public class VulkanCommandDecoder implements ICommandDecoder {
     public void restoreExternalResource(ICommandBuffer commandBuffer, ITexture texture, ResourceAccessType targetState) {
         if (!(texture instanceof VulkanExternalTexture ext)) {
             throw new IllegalArgumentException(
-                    "restoreExternalResource: 仅允许外部导入纹理 (VulkanExternalTexture)");
+                    "restoreExternalResource: only externally imported textures are allowed (VulkanExternalTexture)");
         }
         VulkanCommandBuffer vcb = (VulkanCommandBuffer) commandBuffer;
         VkCommandBuffer cmd = vcb.getNativeCommandBuffer();

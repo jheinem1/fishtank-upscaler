@@ -20,7 +20,6 @@ package io.homo.superresolution.common.workmode;
 
 import io.homo.superresolution.api.platform.Platform;
 import io.homo.superresolution.common.SuperResolution;
-import io.homo.superresolution.common.minecraft.B3DVulkanBridge;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
@@ -28,11 +27,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class SRWorkModeManager {
-    public static final String HACK = "hack";
     public static final String SHADER_COMPAT = "shader_compat";
 
     private static final String[] BOOTSTRAP_CLASSES = new String[]{
-            "io.homo.superresolution.common.workmode.HackWorkModeBootstrap",
             "io.homo.superresolution.shadercompat.ShaderCompatBootstrap"
     };
 
@@ -47,11 +44,6 @@ public final class SRWorkModeManager {
             return;
         }
         bootstrapped = true;
-#if MC_VER < MC_26_3
-        if (B3DVulkanBridge.isB3DVulkanBackend()) {
-            return;
-        }
-#endif
         for (String className : BOOTSTRAP_CLASSES) {
             if (className.contains("shadercompat") && !Platform.currentPlatform.isInstallIris()) continue;
             try {
@@ -86,13 +78,12 @@ public final class SRWorkModeManager {
 
     @Nullable
     public static SRWorkModeProvider getCurrentProvider() {
-        SRWorkModeProvider fallback = PROVIDERS.get(HACK);
         for (SRWorkModeProvider provider : PROVIDERS.values()) {
-            if (!HACK.equals(provider.id()) && provider.isActive()) {
+            if (provider.isActive()) {
                 return provider;
             }
         }
-        return fallback != null && fallback.isActive() ? fallback : null;
+        return null;
     }
 
     public static boolean hasAvailableWorkMode() {

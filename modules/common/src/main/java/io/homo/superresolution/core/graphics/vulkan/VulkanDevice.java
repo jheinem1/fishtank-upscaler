@@ -18,8 +18,6 @@
 
 package io.homo.superresolution.core.graphics.vulkan;
 
-import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.debug.VulkanHangBisect;
 import io.homo.superresolution.core.graphics.impl.buffer.BufferDescription;
 import io.homo.superresolution.core.graphics.impl.buffer.IBuffer;
 import io.homo.superresolution.core.graphics.impl.command.CommandPoolFlags;
@@ -48,10 +46,8 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkDevice;
 import org.lwjgl.vulkan.VkInstance;
-import org.lwjgl.vulkan.VkLatencySubmissionPresentIdNV;
 import org.lwjgl.vulkan.VkPhysicalDevice;
 import org.lwjgl.vulkan.VkPhysicalDeviceProperties;
-import org.lwjgl.vulkan.VkQueue;
 import org.lwjgl.vulkan.VkSubmitInfo;
 import org.lwjgl.vulkan.VkTimelineSemaphoreSubmitInfo;
 import org.slf4j.Logger;
@@ -65,7 +61,6 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import static io.homo.superresolution.core.graphics.vulkan.VulkanUtils.VK_CHECK;
-import static org.lwjgl.vulkan.NVLowLatency2.VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV;
 import static org.lwjgl.vulkan.VK10.VK_NULL_HANDLE;
 import static org.lwjgl.vulkan.VK10.VK_STRUCTURE_TYPE_SUBMIT_INFO;
 import static org.lwjgl.vulkan.VK12.VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO;
@@ -78,12 +73,7 @@ public class VulkanDevice implements IDevice {
     private final VkPhysicalDevice physicalDevice;
     private final VkDevice device;
     private VulkanQueue mainQueue;
-    private final VulkanQueue frameGenerationQueue;
-    private final VulkanQueue presentQueue;
     private final VulkanCommandPool defaultCommandPool;
-    private final VulkanCommandPool frameGenerationCommandPool;
-    private final VulkanSubmissionTimeline presentSubmitTimeline;
-    private final VulkanAsyncDispatchCapabilities asyncDispatchCapabilities;
     private final VulkanCommandDecoder commandDecoder;
     private final ValidatedCommandDecoder validatedCommandDecoder;
     private final VulkanMemoryAllocator memoryAllocator;
@@ -91,96 +81,13 @@ public class VulkanDevice implements IDevice {
     private final boolean ownsVkDevice;
     private final int uniformBufferOffsetAlignment;
     private boolean drainingDeferredDestroys;
-    private VulkanTimestampProfiler timestampProfiler;
-    private boolean timestampProfilerResolved;
-
-
-    public VulkanDevice(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, int graphicsQueueFamilyIndex) {
-        this(instance, physicalDevice, device, graphicsQueueFamilyIndex, true);
-    }
-
-    public VulkanDevice(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, int graphicsQueueFamilyIndex, boolean ownsVkDevice) {
-        this(
-                instance,
-                physicalDevice,
-                device,
-                graphicsQueueFamilyIndex,
-                ownsVkDevice,
-                false,
-                VulkanAsyncDispatchCapabilities.evaluate(
-                        "",
-                        false,
-                        graphicsQueueFamilyIndex,
-                        1,
-                        false,
-                        false,
-                        false,
-                        false
-                )
-        );
-    }
 
     public VulkanDevice(
             VkInstance instance,
             VkPhysicalDevice physicalDevice,
             VkDevice device,
-            VkQueue graphicsQueue,
             int graphicsQueueFamilyIndex,
             boolean ownsVkDevice
-    ) {
-        this(instance, physicalDevice, device, graphicsQueueFamilyIndex, ownsVkDevice);
-        if (graphicsQueue != null) {
-            this.mainQueue.adoptQueue(graphicsQueue);
-        }
-    }
-
-    public VulkanDevice(
-            VkInstance instance,
-            VkPhysicalDevice physicalDevice,
-            VkDevice device,
-            int graphicsQueueFamilyIndex,
-            boolean ownsVkDevice,
-            boolean createFrameGenerationQueue,
-            VulkanAsyncDispatchCapabilities requestedAsyncDispatchCapabilities
-    ) {
-        this(
-                instance,
-                physicalDevice,
-                device,
-                graphicsQueueFamilyIndex,
-                ownsVkDevice,
-                createFrameGenerationQueue,
-                false,
-                requestedAsyncDispatchCapabilities
-        );
-    }
-
-    public VulkanDevice(
-            VkInstance instance,
-            VkPhysicalDevice physicalDevice,
-            VkDevice device,
-            int graphicsQueueFamilyIndex,
-            boolean ownsVkDevice,
-            boolean createFrameGenerationQueue,
-            boolean createPresentQueue,
-            VulkanAsyncDispatchCapabilities requestedAsyncDispatchCapabilities
-    ) {
-        this(instance, physicalDevice, device, graphicsQueueFamilyIndex, ownsVkDevice,
-                createFrameGenerationQueue, 1, createPresentQueue, 2, requestedAsyncDispatchCapabilities, false);
-    }
-
-    private VulkanDevice(
-            VkInstance instance,
-            VkPhysicalDevice physicalDevice,
-            VkDevice device,
-            int graphicsQueueFamilyIndex,
-            boolean ownsVkDevice,
-            boolean createFrameGenerationQueue,
-            int frameGenerationQueueIndex,
-            boolean createPresentQueue,
-            int presentQueueIndex,
-            VulkanAsyncDispatchCapabilities requestedAsyncDispatchCapabilities,
-            boolean deferInitialization
     ) {
         this.instance = instance;
         this.physicalDevice = physicalDevice;
@@ -197,109 +104,16 @@ public class VulkanDevice implements IDevice {
                 0,
                 VulkanQueueRole.MAIN
         );
-        this.frameGenerationQueue = createFrameGenerationQueue
-                ? new VulkanQueue(
-                        this,
-                        graphicsQueueFamilyIndex,
-                        frameGenerationQueueIndex,
-                        VulkanQueueRole.FRAME_GENERATION
-                )
-                : null;
-        this.presentQueue = createPresentQueue
-                ? new VulkanQueue(
-                        this,
-                        graphicsQueueFamilyIndex,
-                        presentQueueIndex,
-                        VulkanQueueRole.PRESENT
-                )
-                : null;
         this.defaultCommandPool = new VulkanCommandPool(
                 this,
                 mainQueue,
                 EnumSet.of(CommandPoolFlags.Reset),
                 "MainCommandPool"
         );
-        this.frameGenerationCommandPool = frameGenerationQueue == null
-                ? null
-                : new VulkanCommandPool(
-                        this,
-                        frameGenerationQueue,
-                        EnumSet.of(CommandPoolFlags.Reset, CommandPoolFlags.Transient),
-                        "FrameGenerationCommandPool"
-                );
         this.commandDecoder = new VulkanCommandDecoder(this);
         this.validatedCommandDecoder = new ValidatedCommandDecoder(commandDecoder);
-        this.memoryAllocator = new VulkanMemoryAllocator(this, !deferInitialization);
-        if (!deferInitialization) {
-            defaultCommandPool.init();
-            if (frameGenerationCommandPool != null) {
-                frameGenerationCommandPool.init();
-            }
-        }
-        VulkanAsyncDispatchCapabilities capabilities = requestedAsyncDispatchCapabilities;
-        VulkanSubmissionTimeline submissionTimeline = null;
-        if (capabilities.available()) {
-            try {
-                submissionTimeline = new VulkanSubmissionTimeline(
-                        this,
-                        "PresentSubmitTimeline HostSignaled"
-                );
-            } catch (Throwable throwable) {
-                capabilities = capabilities.withRuntimeFailure(
-                        "Failed to create host-signaled present submission timeline: "
-                                + throwable.getMessage()
-                );
-                LOGGER.warn(
-                        "Disabling application-managed async dispatch for provider '{}'",
-                        capabilities.providerId(),
-                        throwable
-                );
-            }
-        }
-        this.presentSubmitTimeline = submissionTimeline;
-        this.asyncDispatchCapabilities = capabilities;
-    }
-
-    public static VulkanDevice borrowed(
-            VkInstance instance,
-            VkPhysicalDevice physicalDevice,
-            VkDevice device,
-            VkQueue graphicsQueue,
-            int graphicsQueueFamilyIndex
-    ) {
-        // Minecraft created the device, so SR's frame generation and present queues exist only
-        // if SR reserved them while Minecraft created it (BorrowedDeviceSetup).
-        BorrowedDeviceSetup.QueueReservation queues = BorrowedDeviceSetup.queuesFor(graphicsQueueFamilyIndex);
-        boolean frameGenerationQueue = queues != null && queues.hasFrameGenerationQueue();
-        boolean presentQueue = frameGenerationQueue && queues.hasPresentQueue();
-        // Minecraft's device always enables timelineSemaphore: its own submissions use it.
-        boolean timelineSemaphore = device.getCapabilities().vkWaitSemaphores != VK_NULL_HANDLE;
-        VulkanAsyncDispatchCapabilities capabilities = queues == null
-                ? VulkanAsyncDispatchCapabilities.evaluate("", false, graphicsQueueFamilyIndex,
-                        1, false, false, false, false)
-                : VulkanAsyncDispatchCapabilities.evaluate(queues.providerId(), true, graphicsQueueFamilyIndex,
-                        queues.availableQueueCount(), timelineSemaphore, timelineSemaphore,
-                        frameGenerationQueue, presentQueue);
-        VulkanDevice wrapper = new VulkanDevice(
-                instance, physicalDevice, device, graphicsQueueFamilyIndex, false,
-                frameGenerationQueue, frameGenerationQueue ? queues.frameGenerationQueueIndex() : -1,
-                presentQueue, presentQueue ? queues.presentQueueIndex() : -1,
-                capabilities, true);
-        if (graphicsQueue != null) {
-            wrapper.mainQueue.adoptQueue(graphicsQueue);
-        }
-        return wrapper;
-    }
-
-    public void initializeBorrowedResources() {
-        if (ownsVkDevice) {
-            throw new IllegalStateException("Only borrowed Vulkan wrappers support deferred initialization");
-        }
-        memoryAllocator.initialize();
+        this.memoryAllocator = new VulkanMemoryAllocator(this, true);
         defaultCommandPool.init();
-        if (frameGenerationCommandPool != null) {
-            frameGenerationCommandPool.init();
-        }
     }
 
     @Override
@@ -399,7 +213,7 @@ public class VulkanDevice implements IDevice {
         if (queue == null) {
             throw new IllegalArgumentException("queue cannot be null");
         }
-        if (queue != mainQueue && queue != frameGenerationQueue) {
+        if (queue != mainQueue) {
             throw new IllegalArgumentException("queue is not owned by this Vulkan device");
         }
         java.util.EnumSet<CommandPoolFlags> poolFlags = java.util.EnumSet.noneOf(CommandPoolFlags.class);
@@ -608,123 +422,10 @@ public class VulkanDevice implements IDevice {
         reapCompletedTransientResources();
     }
 
-    public IssuedSubmission submitCommandBufferIssued(
-            VulkanQueue queue,
-            VulkanCommandBuffer commandBuffer,
-            long[] waitSemaphores,
-            int[] waitDstStageMask,
-            long[] signalSemaphores
-    ) {
-        return submitCommandBufferIssued(
-                queue,
-                commandBuffer,
-                waitSemaphores,
-                waitDstStageMask,
-                signalSemaphores,
-                0L
-        );
-    }
-
-    public IssuedSubmission submitCommandBufferIssued(
-            VulkanQueue queue,
-            VulkanCommandBuffer commandBuffer,
-            long[] waitSemaphores,
-            int[] waitDstStageMask,
-            long[] signalSemaphores,
-            long latencyPresentId
-    ) {
-        VulkanSubmissionTimeline timeline = requirePresentSubmitTimeline();
-        long fence = submitCommandBuffer(
-                queue,
-                commandBuffer,
-                waitSemaphores,
-                waitDstStageMask,
-                signalSemaphores,
-                latencyPresentId
-        );
-        long submissionTicket;
-        try {
-            submissionTicket = timeline.publishSubmissionIssued();
-        } catch (Throwable throwable) {
-            throw new SubmissionTicketPublicationException(
-                    fence,
-                    commandBuffer.submissionGeneration(),
-                    throwable
-            );
-        }
-        return new IssuedSubmission(fence, submissionTicket);
-    }
-
-    private long submitCommandBuffer(
-            VulkanQueue queue,
-            VulkanCommandBuffer commandBuffer,
-            long[] waitSemaphores,
-            int[] waitDstStageMask,
-            long[] signalSemaphores,
-            long latencyPresentId
-    ) {
-        validateQueueSubmission(queue, commandBuffer);
-        if ((waitSemaphores == null) != (waitDstStageMask == null)) {
-            throw new IllegalArgumentException(
-                    "waitSemaphores and waitDstStageMask must both be null or both be non-null"
-            );
-        }
-        if (waitSemaphores != null && waitSemaphores.length != waitDstStageMask.length) {
-            throw new IllegalArgumentException("waitSemaphores and waitDstStageMask length mismatch");
-        }
-
-        long fence;
-        synchronized (commandBuffer) {
-            fence = commandBuffer.prepareFenceForSubmit();
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                VkSubmitInfo submitInfo = VkSubmitInfo.calloc(stack)
-                        .sType(VK_STRUCTURE_TYPE_SUBMIT_INFO)
-                        .pCommandBuffers(stack.pointers(commandBuffer.getNativeCommandBuffer().address()));
-                if (latencyPresentId != 0L) {
-                    VkLatencySubmissionPresentIdNV latencyInfo =
-                            VkLatencySubmissionPresentIdNV.calloc(stack)
-                                    .sType(VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV)
-                                    .presentID(latencyPresentId);
-                    submitInfo.pNext(latencyInfo.address());
-                }
-                if (waitSemaphores != null && waitSemaphores.length > 0) {
-                    submitInfo.waitSemaphoreCount(waitSemaphores.length);
-                    submitInfo.pWaitSemaphores(stack.longs(waitSemaphores));
-                    submitInfo.pWaitDstStageMask(stack.ints(waitDstStageMask));
-                }
-                if (signalSemaphores != null && signalSemaphores.length > 0) {
-                    submitInfo.pSignalSemaphores(stack.longs(signalSemaphores));
-                }
-                try {
-                    synchronized (queue.submitLock()) {
-                        VK_CHECK(vkQueueSubmit(queue.getQueue(), submitInfo, fence));
-                    }
-                } catch (Throwable throwable) {
-                    commandBuffer.markSubmissionFailed();
-                    throw throwable;
-                }
-                commandBuffer.markSubmitted();
-            }
-        }
-        reapCompletedTransientResources();
-        return fence;
-    }
-
     public void destroy() {
-        VulkanLowLatency.onDeviceDestroyed();
-        if (timestampProfiler != null) {
-            timestampProfiler.close();
-            timestampProfiler = null;
-        }
         waitForAllCommandBuffers();
         reapCompletedTransientResources();
         flushDeferredDestroys();
-        if (presentSubmitTimeline != null) {
-            presentSubmitTimeline.close();
-        }
-        if (frameGenerationCommandPool != null) {
-            frameGenerationCommandPool.destroy();
-        }
         if (defaultCommandPool != null) {
             defaultCommandPool.destroy();
         }
@@ -770,105 +471,8 @@ public class VulkanDevice implements IDevice {
         return mainQueue;
     }
 
-    public VulkanQueue getFrameGenerationQueue() {
-        return frameGenerationQueue;
-    }
-
-    public VulkanQueue getFgQueue() {
-        return frameGenerationQueue;
-    }
-
-    public VulkanQueue getDedicatedPresentQueue() {
-        return presentQueue;
-    }
-
-    public boolean hasDedicatedPresentQueue() {
-        return presentQueue != null;
-    }
-
-    public VulkanQueue getApplicationManagedPresentQueue() {
-        return presentQueue != null ? presentQueue : mainQueue;
-    }
-
-    public VulkanQueue requireFrameGenerationQueue() {
-        if (!asyncDispatchCapabilities.available() || frameGenerationQueue == null) {
-            throw new IllegalStateException(
-                    "Application-managed async dispatch is unavailable: "
-                            + asyncDispatchCapabilities.unavailableReason()
-            );
-        }
-        return frameGenerationQueue;
-    }
-
-    public VulkanQueue requireFgQueue() {
-        return requireFrameGenerationQueue();
-    }
-
-    public VulkanCommandPool getFrameGenerationCommandPool() {
-        return frameGenerationCommandPool;
-    }
-
-    public VulkanCommandPool getFgCommandPool() {
-        return frameGenerationCommandPool;
-    }
-
-    public VulkanCommandPool requireFrameGenerationCommandPool() {
-        requireFrameGenerationQueue();
-        if (frameGenerationCommandPool == null) {
-            throw new IllegalStateException("Frame-generation command pool was not created");
-        }
-        return frameGenerationCommandPool;
-    }
-
-    public VulkanCommandPool requireFgCommandPool() {
-        return requireFrameGenerationCommandPool();
-    }
-
-    public VulkanSubmissionTimeline getPresentSubmitTimeline() {
-        return presentSubmitTimeline;
-    }
-
-    public VulkanSubmissionTimeline requirePresentSubmitTimeline() {
-        requireFrameGenerationQueue();
-        if (presentSubmitTimeline == null) {
-            throw new IllegalStateException("Present submission timeline was not created");
-        }
-        return presentSubmitTimeline;
-    }
-
-    public VulkanAsyncDispatchCapabilities asyncDispatchCapabilities() {
-        return asyncDispatchCapabilities;
-    }
-
-    public VulkanBinarySemaphorePool createBinarySemaphorePool(
-            String debugLabel,
-            int capacity
-    ) {
-        return new VulkanBinarySemaphorePool(this, debugLabel, capacity);
-    }
-
     public VulkanMemoryAllocator getMemoryAllocator() {
         return memoryAllocator;
-    }
-
-    /**
-     * GPU timing for Vulkan-side work, or {@code null} when neither detailed profiling nor the
-     * frame-rate log is on, or the driver cannot write timestamps on this queue. Created lazily
-     * so a normal session never allocates the query pool.
-     */
-    public synchronized VulkanTimestampProfiler timestampProfiler() {
-        if (!SuperResolutionConfig.isEnableDetailedProfiling()
-                && !(SuperResolutionConfig.isLogFrameRate() && VulkanHangBisect.GPU_TIMERS)) {
-            return null;
-        }
-        if (!timestampProfilerResolved) {
-            timestampProfilerResolved = true;
-            timestampProfiler = VulkanTimestampProfiler.createIfSupported(this, mainQueue);
-            if (timestampProfiler == null) {
-                LOGGER.info("Vulkan timestamp profiling is unavailable on this device/queue");
-            }
-        }
-        return timestampProfiler;
     }
 
     void queueForDestroy(Runnable destroyAction) {
@@ -926,11 +530,6 @@ public class VulkanDevice implements IDevice {
         for (VulkanCommandBuffer buffer : defaultCommandPool.getAllocatedBuffers()) {
             action.accept(buffer);
         }
-        if (frameGenerationCommandPool != null) {
-            for (VulkanCommandBuffer buffer : frameGenerationCommandPool.getAllocatedBuffers()) {
-                action.accept(buffer);
-            }
-        }
     }
 
     private void validateQueueSubmission(
@@ -940,7 +539,7 @@ public class VulkanDevice implements IDevice {
         if (queue == null || commandBuffer == null) {
             throw new IllegalArgumentException("queue and commandBuffer cannot be null");
         }
-        if (queue != mainQueue && queue != frameGenerationQueue && queue != presentQueue) {
+        if (queue != mainQueue) {
             throw new IllegalArgumentException("queue is not owned by this Vulkan device");
         }
         if (!(commandBuffer.ownerPool() instanceof VulkanCommandPool ownerPool)
@@ -977,37 +576,4 @@ public class VulkanDevice implements IDevice {
         }
     }
 
-    public static final class SubmissionTicketPublicationException extends RuntimeException {
-        private final long fence;
-        private final long submissionGeneration;
-
-        private SubmissionTicketPublicationException(
-                long fence,
-                long submissionGeneration,
-                Throwable cause
-        ) {
-            super("Queue submission succeeded but its host submission ticket could not be published", cause);
-            this.fence = fence;
-            this.submissionGeneration = submissionGeneration;
-        }
-
-        public long fence() {
-            return fence;
-        }
-
-        public long submissionGeneration() {
-            return submissionGeneration;
-        }
-    }
-
-    public record IssuedSubmission(long fence, long submissionTicket) {
-        public IssuedSubmission {
-            if (fence == 0L) {
-                throw new IllegalArgumentException("fence cannot be zero");
-            }
-            if (submissionTicket <= 0L) {
-                throw new IllegalArgumentException("submissionTicket must be positive");
-            }
-        }
-    }
 }

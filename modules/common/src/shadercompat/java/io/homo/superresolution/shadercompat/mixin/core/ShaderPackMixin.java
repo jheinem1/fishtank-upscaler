@@ -38,7 +38,6 @@ public class ShaderPackMixin implements IrisSRCompatShaderPack {
     @Unique
     private SRShaderCompatData superresolution$config;
 
-    #if MC_VER > MC_1_20_6
     @Inject(
             method = "<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;Z)V",
             at = @At("RETURN"),
@@ -51,15 +50,7 @@ public class ShaderPackMixin implements IrisSRCompatShaderPack {
             boolean isZip,
             CallbackInfo ci
     )
-    #else
-    @Inject(method = "<init>(Ljava/nio/file/Path;Ljava/util/Map;Lcom/google/common/collect/ImmutableList;)V", at = @At("RETURN"), remap = false)
-    private void loadSuperResolutionComaptConfig(
-            Path root,
-            Map<?, ?> changedConfigs,
-            ImmutableList<?> environmentDefines,
-            CallbackInfo ci
-    )
-    #endif {
+    {
         superresolution$config = ShaderCompatHandler.getShaderCompatData();
         IrisShaderCompatUpscaleDispatcher.reset();
     }

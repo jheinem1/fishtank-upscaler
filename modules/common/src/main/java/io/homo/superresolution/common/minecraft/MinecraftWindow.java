@@ -29,15 +29,10 @@ public class MinecraftWindow {
     }
 
     public static long getWindowHandle() {
-        #if MC_VER > MC_1_21_8
-        return hasWindow() ? Minecraft.getInstance().getWindow().handle() : -1;
-        #else
         return hasWindow() ? Minecraft.getInstance().getWindow().getWindow() : -1;
-        #endif
     }
 
     public static Vector2f getWindowSize() {
-        #if 1//MC_VER >= MC_26_1_2
         if (hasWindow()) {
             WindowAccessor window = (WindowAccessor) (Object) Minecraft.getInstance().getWindow();
             return new Vector2f(
@@ -46,17 +41,6 @@ public class MinecraftWindow {
             );
         }
         return new Vector2f(1, 1);
-        #else
-        int[] sizeX = new int[]{1};
-        int[] sizeY = new int[]{1};
-        if (hasWindow()) {
-            GLFW.glfwGetFramebufferSize(getWindowHandle(), sizeX, sizeY);
-        }
-        return new Vector2f(
-                Math.max(sizeX[0], 1),
-                Math.max(sizeY[0], 1)
-        );
-        #endif
     }
 
     public static int getWindowWidth() {
@@ -68,12 +52,6 @@ public class MinecraftWindow {
     }
 
     public static int[] getWindowSourceSize() {
-        #if MC_VER >= MC_26_1_2
-        return new int[]{
-                getWindowWidth(),
-                getWindowHeight()
-        };
-        #else
         int[] sizeX = new int[]{1};
         int[] sizeY = new int[]{1};
         if (hasWindow()) {
@@ -83,7 +61,6 @@ public class MinecraftWindow {
                 sizeX[0],
                 sizeY[0]
         };
-        #endif
     }
 
     public static int getWindowSourceWidth() {

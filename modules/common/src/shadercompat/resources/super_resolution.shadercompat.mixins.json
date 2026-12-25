@@ -1,26 +1,22 @@
 {
-    "required": true,
-    "package": "io.homo.superresolution.shadercompat.mixin",
-    "plugin": "io.homo.superresolution.shadercompat.mixin.IrisShaderCompatMixinPlugin",
-    "compatibilityLevel": "JAVA_8",
-    "minVersion": "0.8",
-    "client": [
-        "core.IrisRenderingPipelineAccessor",
-        "core.IrisRenderingPipelineMixin",
-        "core.RenderTargetsAccessor",
-        "core.ShaderPackAccessor",
-        "core.ShaderPackMixin",
-        "core.IrisMixin",
-        "core.MixinTheFuckingStupidGLDebug",
-        "core.PackRenderTargetDirectivesAccessor",
-        "core.PackRenderTargetDirectivesMixin",
-        "core.PipelineManagerMixin"
-    ],
-    "mixins": [
-
-    ],
-    "injectors": {
-        "defaultRequire": 1
-    },
-    "refmap": "super_resolution.refmap.json"
+  "required": true,
+  "package": "io.homo.superresolution.shadercompat.mixin",
+  "plugin": "io.homo.superresolution.shadercompat.mixin.IrisShaderCompatMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "client": [
+    "core.IrisMixin",
+    "core.IrisRenderingPipelineAccessor",
+    "core.IrisRenderingPipelineMixin",
+    "core.PackRenderTargetDirectivesAccessor",
+    "core.PackRenderTargetDirectivesMixin",
+    "core.PipelineManagerMixin",
+    "core.RenderTargetsAccessor",
+    "core.ShaderPackAccessor",
+    "core.ShaderPackMixin"
+  ],
+  "mixins": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

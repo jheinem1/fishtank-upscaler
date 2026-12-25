@@ -25,12 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
-#if MC_VER >= MC_1_21_5
-import net.neoforged.fml.loading.FMLConfig;
-import io.homo.superresolution.core.utils.MessageBox;
-#endif
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 public class CompatMixinPlugin implements IMixinConfigPlugin {
@@ -60,9 +55,6 @@ public class CompatMixinPlugin implements IMixinConfigPlugin {
 
     public boolean _shouldApplyMixin(String s, String s1) {
         String modid = s1.replace(CLASS_START, "").split("\\.")[0];
-        if (Objects.equals(modid, "reesessodiumoptions")) {
-            return Platform.currentPlatform.isModLoaded("reeses_sodium_options");
-        }
         return Platform.currentPlatform.isModLoaded(modid);
     }
 

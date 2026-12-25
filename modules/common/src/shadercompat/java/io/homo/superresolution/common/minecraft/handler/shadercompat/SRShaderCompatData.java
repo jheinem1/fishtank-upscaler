@@ -18,7 +18,6 @@
 
 package io.homo.superresolution.common.minecraft.handler.shadercompat;
 
-
 import io.homo.superresolution.core.graphics.impl.texture.TextureFormat;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2f;
@@ -52,7 +51,6 @@ public class SRShaderCompatData {
         return defaultProfile;
     }
 
-
     public static class WorldProfile {
         public final boolean enabled;
         public final UpscaleConfig upscale;
@@ -76,9 +74,7 @@ public class SRShaderCompatData {
         public final boolean isAutoExposure;
         public final boolean isMotionJittered;
         public final @Nullable CustomsConfig customs;
-        public final boolean supportsFrameGenerationOnly;
         public final List<String> disabledAlgorithms;
-
 
         public UpscaleConfig(boolean enabled, PipelineTrigger trigger, TextureFormat internalFormat,
                              Map<String, InputTexture> inputTextures, Map<String, OutputTexture> outputTextures,
@@ -94,7 +90,7 @@ public class SRShaderCompatData {
                              boolean isHdrInput,boolean isAutoExposure,boolean isMotionJittered,
                              @Nullable CustomsConfig customs) {
             this(enabled, trigger, internalFormat, inputTextures, outputTextures,
-                    preExposure, isHdrInput, isAutoExposure, isMotionJittered, customs, false);
+                    preExposure, isHdrInput, isAutoExposure, isMotionJittered, customs, Collections.emptyList());
         }
 
         public UpscaleConfig(boolean enabled, PipelineTrigger trigger, TextureFormat internalFormat,
@@ -102,17 +98,6 @@ public class SRShaderCompatData {
                              @Nullable SourceConfig preExposure,
                              boolean isHdrInput,boolean isAutoExposure,boolean isMotionJittered,
                              @Nullable CustomsConfig customs,
-                             boolean supportsFrameGenerationOnly) {
-            this(enabled, trigger, internalFormat, inputTextures, outputTextures,
-                    preExposure, isHdrInput, isAutoExposure, isMotionJittered, customs, supportsFrameGenerationOnly, Collections.emptyList());
-        }
-
-        public UpscaleConfig(boolean enabled, PipelineTrigger trigger, TextureFormat internalFormat,
-                             Map<String, InputTexture> inputTextures, Map<String, OutputTexture> outputTextures,
-                             @Nullable SourceConfig preExposure,
-                             boolean isHdrInput,boolean isAutoExposure,boolean isMotionJittered,
-                             @Nullable CustomsConfig customs,
-                             boolean supportsFrameGenerationOnly,
                              List<String> disabledAlgorithms) {
             this.enabled = enabled;
             this.trigger = trigger;
@@ -124,7 +109,6 @@ public class SRShaderCompatData {
             this.isAutoExposure = isAutoExposure;
             this.isMotionJittered = isMotionJittered;
             this.customs = customs;
-            this.supportsFrameGenerationOnly = supportsFrameGenerationOnly;
             this.disabledAlgorithms = disabledAlgorithms != null ? disabledAlgorithms : Collections.emptyList();
         }
     }

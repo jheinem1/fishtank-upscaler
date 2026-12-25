@@ -18,7 +18,6 @@
 
 package io.homo.superresolution.neoforge.earlywindow;
 
-
 import io.homo.superresolution.core.utils.MessageBox;
 import net.neoforged.fml.loading.FMLConfig;
 import org.slf4j.Logger;
@@ -29,20 +28,14 @@ public class NeoOpenGLVersionOverride {
 
     public static void override() {
         if (FMLConfig.getBoolConfigValue(FMLConfig.ConfigValue.EARLY_WINDOW_CONTROL)) {
-            String infoZH = "SuperResolution需要覆盖OpenGL版本，但由于一些原因，你需要关闭游戏并重新打开它\n请不要把fml.toml中的earlyWindowControl修改为true，这会导致这条消息再次出现。";
-            String infoEN = "SuperResolution requires OpenGL version override, but due to technical constraints, you must close and restart the game.\nPlease do NOT manually revert earlyWindowControl to true, as this will trigger this message again.";
+            String info = """
+                    Fishtank Upscaler needs a newer OpenGL context than NeoForge's early loading window creates.
+                    The early window has been turned off (earlyWindowControl = false in config/fml.toml).
+                    Please start the game again. Setting it back to true brings this message back.""";
 
             FMLConfig.updateConfig(FMLConfig.ConfigValue.EARLY_WINDOW_CONTROL, false);
-            LOGGER.info(infoZH);
-            LOGGER.info(infoEN);
-            MessageBox.createInfo(
-                    """
-                            %s
-                            
-                            %s
-                            """.formatted(infoZH, infoEN),
-                    "Info"
-            );
+            LOGGER.info(info);
+            MessageBox.createInfo(info, "Fishtank Upscaler");
             System.exit(1);
         }
     }

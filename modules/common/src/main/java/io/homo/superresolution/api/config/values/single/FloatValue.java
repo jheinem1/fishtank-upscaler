@@ -49,7 +49,10 @@ public class FloatValue extends ConfigValue<Float> {
         spec.define(
                 path,
                 defaultSupplier,
-                (Object obj) -> validator.test(convertType(obj))
+                (Object obj) -> {
+                    Float converted = convertType(obj);
+                    return converted != null && validator.test(converted);
+                }
         );
     }
 
@@ -66,7 +69,11 @@ public class FloatValue extends ConfigValue<Float> {
             return ((Number) value).floatValue();
         }
         if (value instanceof String) {
-            return Float.parseFloat((String) value);
+            try {
+                return Float.parseFloat((String) value);
+            } catch (NumberFormatException notANumber) {
+                return null;
+            }
         }
         return null;
     }

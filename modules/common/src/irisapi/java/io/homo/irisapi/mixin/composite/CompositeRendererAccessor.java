@@ -21,12 +21,7 @@ package io.homo.irisapi.mixin.composite;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-#if MC_VER >= MC_26_3
-import net.irisshaders.iris.targets.CustomImage;
-import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
-#else
 import net.irisshaders.iris.gl.image.GlImage;
-#endif
 import net.irisshaders.iris.gl.texture.TextureAccess;
 import net.irisshaders.iris.pathways.CenterDepthSampler;
 import net.irisshaders.iris.pipeline.CompositeRenderer;
@@ -53,18 +48,10 @@ public interface CompositeRendererAccessor {
     void sr_irisapi$setPasses(ImmutableList<Object> passes);
 
     @Accessor(value = "pipeline", remap = false)
-    #if MC_VER >= MC_26_3
-    IrisRenderingPipeline sr_irisapi$getPipeline();
-    #else
     WorldRenderingPipeline sr_irisapi$getPipeline();
-    #endif
 
     @Accessor(value = "pipeline", remap = false)
-    #if MC_VER >= MC_26_3
-    void sr_irisapi$setPipeline(IrisRenderingPipeline pipeline);
-    #else
     void sr_irisapi$setPipeline(WorldRenderingPipeline pipeline);
-    #endif
 
     @Accessor(value = "noiseTexture", remap = false)
     TextureAccess sr_irisapi$getNoiseTexture();
@@ -103,18 +90,10 @@ public interface CompositeRendererAccessor {
     void sr_irisapi$setIrisCustomTextures(Object2ObjectMap<String, TextureAccess> irisCustomTextures);
 
     @Accessor(value = "customImages", remap = false)
-    #if MC_VER >= MC_26_3
-    Set<CustomImage> sr_irisapi$getCustomImages();
-    #else
     Set<GlImage> sr_irisapi$getCustomImages();
-    #endif
 
     @Accessor(value = "customImages", remap = false)
-    #if MC_VER >= MC_26_3
-    void sr_irisapi$setCustomImages(Set<CustomImage> customImages);
-    #else
     void sr_irisapi$setCustomImages(Set<GlImage> customImages);
-    #endif
 
     @Accessor(value = "textureStage", remap = false)
     TextureStage sr_irisapi$getTextureStage();

@@ -23,17 +23,14 @@ import io.homo.superresolution.api.InputResourceType;
 import io.homo.superresolution.api.registry.AlgorithmDescription;
 import io.homo.superresolution.common.SuperResolution;
 import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.minecraft.B3DVulkanBridge;
 import io.homo.superresolution.common.minecraft.GameFrameIndex;
 import io.homo.superresolution.common.minecraft.MinecraftUtils;
 import io.homo.superresolution.common.minecraft.handler.RenderHandlerManager;
-import io.homo.superresolution.common.perf.PerformanceTracker;
-import io.homo.superresolution.core.graphics.impl.framebuffer.FrameBufferAttachmentType;
+import io.homo.superresolution.common.minecraft.FrameTimer;
 import io.homo.superresolution.core.graphics.impl.texture.ITexture;
 import io.homo.superresolution.srapi.SRRenderApiType;
 import io.homo.superresolution.thirdparty.fsr2.Fsr2Utils;
 import org.joml.Vector2f;
-import io.homo.superresolution.core.graphics.opengl.framebuffer.GlFrameBuffer;
 import net.minecraft.client.Camera;
 import org.joml.Matrix4f;
 
@@ -41,9 +38,7 @@ public class AlgorithmManager {
     public static AlgorithmParam param = new AlgorithmParam();
 
     public static SRRenderApiType getInputApi() {
-        return B3DVulkanBridge.isB3DVulkanBackend()
-                ? SRRenderApiType.VULKAN
-                : SRRenderApiType.OPENGL;
+        return SRRenderApiType.OPENGL;
     }
 
     public static void destroy() {
@@ -69,12 +64,6 @@ public class AlgorithmManager {
             return 0;
         }
 
-        if (AlgorithmDescriptions.DLSSRR.equals(type)){
-            return Math.max(Fsr2Utils.ffxFsr2GetJitterPhaseCount(
-                    RenderHandlerManager.getRenderWidth(),
-                    RenderHandlerManager.getScreenWidth()),32
-            );
-        }
         return Fsr2Utils.ffxFsr2GetJitterPhaseCount(
                 RenderHandlerManager.getRenderWidth(),
                 RenderHandlerManager.getScreenWidth()
@@ -102,16 +91,6 @@ public class AlgorithmManager {
         param.currentModelViewProjectionMatrix = curViewProjectionMatrix;
 
         Camera camera = MinecraftUtils.getCamera();
-        #if MC_VER > MC_1_21_10
-        Matrix4f viewMatrix = new Matrix4f()
-                .lookAt(
-                        (float) camera.position().x, (float) camera.position().y, (float) camera.position().z,
-                        (float) (camera.position().x + camera.forwardVector().x()),
-                        (float) (camera.position().y + camera.forwardVector().y()),
-                        (float) (camera.position().z + camera.forwardVector().z()),
-                        camera.upVector().x(), camera.upVector().y(), camera.upVector().z()
-                );
-        #else
         Matrix4f viewMatrix = new Matrix4f()
                 .lookAt(
                         (float) camera.getPosition().x, (float) camera.getPosition().y, (float) camera.getPosition().z,
@@ -120,7 +99,6 @@ public class AlgorithmManager {
                         (float) (camera.getPosition().z + camera.getLookVector().z),
                         camera.getUpVector().x, camera.getUpVector().y, camera.getUpVector().z
                 );
-        #endif
         if (param.lastViewMatrix == null) {
             param.lastViewMatrix = viewMatrix;
         } else {
@@ -181,20 +159,6 @@ public class AlgorithmManager {
         return 0;
     }
 
-    /**
-     * The tracker records nanoseconds, but every upscaler takes the frame delta in
-     * milliseconds: DLSS through {@code FrameTimeDeltaInMsec} and FFX through
-     * {@code frameTimeDelta}. Passing the raw nanosecond value pins FFX's internal
-     * {@code deltaTime} at its 1.0 ceiling on every frame, and FFX only warns when the
-     * value is too small, so the mismatch is silent. Before the first frame completes
-     * the tracker has no sample and returns 0, which is equally degenerate for temporal
-     * accumulation, so fall back to a 60 Hz delta until one is available.
-     */
-    public static float getFrameTimeDeltaMs() {
-        float deltaMs = PerformanceTracker.getLastResultCPU("Frame") / 1_000_000f;
-        return deltaMs > 0.0f ? deltaMs : 1000.0f / 60.0f;
-    }
-
     public static DispatchResource getDispatchResource(
             ITexture color,
             ITexture depth,
@@ -214,7 +178,7 @@ public class AlgorithmManager {
                 new Vector2f(RenderHandlerManager.getScreenWidth(), RenderHandlerManager.getScreenHeight()),
 
                 GameFrameIndex.current(),
-                getFrameTimeDeltaMs(),
+                FrameTimer.lastFrameMs(),
                 (float) param.verticalFov,
                 (float) Math.tan(param.verticalFov / 2.0) * RenderHandlerManager.getRenderWidth() / RenderHandlerManager.getRenderHeight(),
                 MinecraftUtils.getCameraNear(),

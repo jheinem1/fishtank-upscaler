@@ -19,9 +19,7 @@
 package io.homo.superresolution.core.graphics.vulkan;
 
 public enum VulkanQueueRole {
-    MAIN("Main"),
-    FRAME_GENERATION("FrameGeneration"),
-    PRESENT("Present");
+    MAIN("Main");
 
     private final String debugLabel;
 

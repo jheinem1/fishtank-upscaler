@@ -67,7 +67,7 @@ public class GlShaderProgram implements IShaderProgram, IDebuggableObject {
         if (glGetProgrami(handle, GL_LINK_STATUS) == GL_FALSE) {
             String log = glGetProgramInfoLog(handle);
             String errorDetails = String.format(
-                    "着色器程序 '%s' 链接失败，暂时忽略\n错误日志:\n%s",
+                    "Shader program '%s' failed to link; ignored for now\nLog:\n%s",
                     description.shaderName(),
                     log
             );
@@ -208,7 +208,7 @@ public class GlShaderProgram implements IShaderProgram, IDebuggableObject {
                 sourceCode = prepareCompatibilityShaderSource(result.preprocessedCode(), glslVersion);
                 if (result.error() == GlslangCompileShaderError.PREPROCESS_ERROR) {
                     String errorDetails = String.format(
-                            "%s Shader 预处理失败\n类型: %s\n错误日志:\n%s",
+                            "%s shader preprocessing failed\nType: %s\nLog:\n%s",
                             source.getType(),
                             result.error().name(),
                             result.log()
@@ -234,13 +234,13 @@ public class GlShaderProgram implements IShaderProgram, IDebuggableObject {
                 String errorDetails;
                 if (SuperResolutionConfig.isEnableCompatShaderCompiler()) {
                     errorDetails = String.format(
-                            "%s Shader 编译失败\n错误日志:\n%s",
+                            "%s shader compilation failed\nLog:\n%s",
                             source.getType().name(),
                             infoLog
                     );
                 } else {
                     errorDetails = String.format(
-                            "%s Shader SPIR-V加载失败\n错误日志:\n%s",
+                            "%s shader SPIR-V load failed\nLog:\n%s",
                             source.getType().name(),
                             infoLog
                     );
@@ -288,15 +288,15 @@ public class GlShaderProgram implements IShaderProgram, IDebuggableObject {
             Files.writeString(logPath, log);
 
             StringBuilder info = new StringBuilder();
-            info.append("着色器程序: ").append(description.shaderName()).append("\n");
-            info.append("链接状态: GL_FALSE\n");
-            info.append("\n附加的着色器信息:\n");
+            info.append("Shader program: ").append(description.shaderName()).append("\n");
+            info.append("Link status: GL_FALSE\n");
+            info.append("\nAttached shaders:\n");
 
             int attachedShaders = glGetProgrami(handle, GL_ATTACHED_SHADERS);
-            info.append("附加的着色器数量: ").append(attachedShaders).append("\n");
+            info.append("Attached shader count: ").append(attachedShaders).append("\n");
             description.sourceMap().forEach((type, source) -> {
-                info.append("附加的着色器类型: ").append(type.name()).append("\n");
-                info.append("附加的着色器代码: ").append(source.getSource()).append("\n");
+                info.append("Attached shader type: ").append(type.name()).append("\n");
+                info.append("Attached shader source: ").append(source.getSource()).append("\n");
             });
 
             Files.writeString(infoPath, info.toString());

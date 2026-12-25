@@ -18,7 +18,6 @@
 
 package io.homo.superresolution.common.workmode;
 
-import io.homo.superresolution.common.debug.imgui.ImGuiDebugContext;
 import io.homo.superresolution.common.minecraft.handler.IMinecraftRenderHandler;
 import io.homo.superresolution.api.interop.InteropResourceContext;
 
@@ -41,9 +40,4 @@ public interface SRWorkModeProvider {
     default void reloadShaderPack() {
     }
 
-    default void renderImGuiDebug(ImGuiDebugContext ctx) {
-    }
-
-    default void collectDebugTextures(ImGuiDebugContext ctx) {
-    }
 }

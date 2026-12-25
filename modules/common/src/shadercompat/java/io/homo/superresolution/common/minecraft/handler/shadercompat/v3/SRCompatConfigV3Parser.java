@@ -183,7 +183,6 @@ public class SRCompatConfigV3Parser {
                             rawProfile.upscale.auto_exposure && autoExposureEffective,
                             rawProfile.upscale.motion_jittered,
                             customsConfig,
-                            rawProfile.upscale.supports_frame_generation_only,
                             disabledAlgorithms
                     );
                 } else {
@@ -306,7 +305,7 @@ public class SRCompatConfigV3Parser {
             String normalizedKey = inputType == null ? k : inputType.getV3InputKey();
             if (result.containsKey(normalizedKey)) {
                 SuperResolution.LOGGER.error(
-                        "配置错误：profile '{}' upscale.inputs 中资源 '{}' 被重复定义。",
+                        "Configuration error in profile '{}': upscale.inputs defines resource '{}' more than once.",
                         worldKey,
                         normalizedKey
                 );
@@ -477,7 +476,6 @@ public class SRCompatConfigV3Parser {
             boolean auto_exposure;
             boolean motion_jittered;
             RawCustoms customs;
-            boolean supports_frame_generation_only;
             List<String> disabled_algorithms;
         }
 

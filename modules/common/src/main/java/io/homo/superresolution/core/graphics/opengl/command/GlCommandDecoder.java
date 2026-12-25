@@ -88,7 +88,7 @@ public class GlCommandDecoder implements ICommandDecoder {
 
     @Override
     public void declareExternalResource(ITexture texture, ResourceAccessType currentState) {
-        throw new UnsupportedOperationException("？");
+        throw new UnsupportedOperationException("Not implemented");
     }
 
     @Override
@@ -125,7 +125,7 @@ public class GlCommandDecoder implements ICommandDecoder {
             throw new IllegalArgumentException("clearTextureRGBA: color component count does not match the texture channel count");
         }
         for (float component : color) {
-            requireRangeInclusive(component, 0.0f, 1.0f, "clearTextureRGBA", "颜色分量");
+            requireRangeInclusive(component, 0.0f, 1.0f, "clearTextureRGBA", "colour component");
         }
 
         final int debugId = nextClearId();
@@ -195,7 +195,7 @@ public class GlCommandDecoder implements ICommandDecoder {
     public void clearTextureDepth(ICommandBuffer commandBuffer, ITexture texture, float depth) {
         GlCommandBuffer glCommandBuffer = requireGlCommandBuffer(commandBuffer, "clearTextureDepth");
         requireTexture(texture, "clearTextureDepth");
-        requireRangeInclusive(depth, 0.0f, 1.0f, "clearTextureDepth", "深度值");
+        requireRangeInclusive(depth, 0.0f, 1.0f, "clearTextureDepth", "depth value");
 
         TextureFormat format = texture.getTextureFormat();
         if (!format.isDepth()) {
@@ -275,7 +275,7 @@ public class GlCommandDecoder implements ICommandDecoder {
     public void clearTextureStencil(ICommandBuffer commandBuffer, ITexture texture, int stencil) {
         GlCommandBuffer glCommandBuffer = requireGlCommandBuffer(commandBuffer, "clearTextureStencil");
         requireTexture(texture, "clearTextureStencil");
-        requireRangeInclusive(stencil, 0, 255, "clearTextureStencil", "模板值");
+        requireRangeInclusive(stencil, 0, 255, "clearTextureStencil", "stencil value");
         TextureFormat format = texture.getTextureFormat();
         if (!format.isDepthStencil()) {
             if (format.isDepth()) {
@@ -744,7 +744,6 @@ public class GlCommandDecoder implements ICommandDecoder {
         });
         glCommandBuffer.bindComputePipeline(glPipeline);
     }
-
 
     @Override
     public void draw(

@@ -20,7 +20,6 @@ package io.homo.superresolution.common.minecraft.handler.shadercompat;
 
 import com.google.common.collect.ImmutableList;
 import io.homo.superresolution.common.SuperResolution;
-import io.homo.superresolution.common.debug.imgui.ImGuiDebugContext;
 import io.homo.superresolution.common.minecraft.CallType;
 import io.homo.superresolution.common.minecraft.MinecraftRenderTargetType;
 import io.homo.superresolution.common.minecraft.MinecraftRenderTargetWrapper;
@@ -243,7 +242,6 @@ public class ShaderCompatHandler implements IMinecraftRenderHandler {
         }
     }
 
-
     public static void loadConfig(
             Path root,
             ImmutableList<?> environmentDefines
@@ -348,20 +346,6 @@ public class ShaderCompatHandler implements IMinecraftRenderHandler {
 
     @Override
     public void onProcessPostChain(PostChain postChain) {
-        //#if MC_VER < MC_1_21_4
-        //int renderWidth = RenderHandlerManager.getScreenWidth();
-        //int renderHeight = RenderHandlerManager.getScreenHeight();
-        ////修复PostChain中的RenderTarget大小不正确
-        //for (com.mojang.blaze3d.pipeline.RenderTarget renderTarget : ((PostChainAccessor) postChain).getFullSizedTargets()) {
-        //    if (renderTarget.width != renderWidth ||
-        //            renderTarget.height != renderHeight ||
-        //            ((PostChainAccessor) postChain).getScreenWidth() != renderWidth ||
-        //            ((PostChainAccessor) postChain).getScreenHeight() != renderHeight) {
-        //        postChain.resize(renderWidth, renderHeight);
-        //        break;
-        //    }
-        //}
-        //#endif
     }
 
     @Override
@@ -425,94 +409,12 @@ public class ShaderCompatHandler implements IMinecraftRenderHandler {
     }
 
     @Override
-    public void renderImGuiDebug(ImGuiDebugContext ctx) {
-        ctx.property("Shader Loading", isLoadingShader());
-        ctx.property("Cached Shader Pack Path", getCachedShaderPackPath());
-        ctx.property("Shader Pack Present", irisHasShaderPack());
-        ctx.property("Shader Pack In Use", irisApiIsShaderPackInUse());
-        ctx.property("Compat Config Loaded", shaderCompatData != null);
-        if (shaderCompatData != null) {
-            ctx.property("Compat Config Version", shaderCompatData.version);
-        }
-    }
-
-    @Override
-    public void collectDebugTextures(ImGuiDebugContext ctx) {
-        ShaderCompatTextureInfo colorInfo = getTextureInfo("colorTexture");
-        ShaderCompatTextureInfo depthInfo = getTextureInfo("depthTexture");
-        ShaderCompatTextureInfo motionVectorsInfo = getTextureInfo("motionVectorsTexture");
-        ShaderCompatTextureInfo exposureInfo = getTextureInfo("exposureTexture");
-
-        if (colorInfo != null) {
-            if (IrisShaderCompatUtils.getCurrentShaderPackConfig().isPresent() &&
-                    IrisShaderCompatUtils.getCurrentShaderPackConfig().get().getProcessor().needsPreProcessColor(
-                            IrisShaderCompatUtils.getCurrentShaderPackConfig().get(),
-                            SuperResolution.getCurrentAlgorithm(),
-                            SuperResolution.getAlgorithmDescription()
-                    )) {
-                addTextureInfoWithPreprocessResources(ctx, "dispatcher_color", "Color", colorInfo);
-            } else {
-                addTextureInfo(ctx, "dispatcher_color", "Color", colorInfo);
-            }
-        }
-        if (depthInfo != null) {
-            if (IrisShaderCompatUtils.getCurrentShaderPackConfig().isPresent() &&
-                    IrisShaderCompatUtils.getCurrentShaderPackConfig().get().getProcessor().needsPreProcessDepth(
-                            IrisShaderCompatUtils.getCurrentShaderPackConfig().get(),
-                            SuperResolution.getCurrentAlgorithm(),
-                            SuperResolution.getAlgorithmDescription()
-                    )) {
-                addTextureInfoWithPreprocessResources(ctx, "dispatcher_depth", "Depth", depthInfo);
-            } else {
-                addTextureInfo(ctx, "dispatcher_depth", "Depth", depthInfo);
-            }
-        }
-        if (motionVectorsInfo != null) {
-            if (IrisShaderCompatUtils.getCurrentShaderPackConfig().isPresent() &&
-                    IrisShaderCompatUtils.getCurrentShaderPackConfig().get().getProcessor().needsPreProcessMotionVectors(
-                            IrisShaderCompatUtils.getCurrentShaderPackConfig().get(),
-                            SuperResolution.getCurrentAlgorithm(),
-                            SuperResolution.getAlgorithmDescription()
-                    )) {
-                addTextureInfoWithPreprocessResources(ctx, "dispatcher_mv", "Motion Vectors", motionVectorsInfo);
-            } else {
-                addTextureInfo(ctx, "dispatcher_mv", "Motion Vectors", motionVectorsInfo);
-            }
-        }
-        if (exposureInfo != null) {
-            if (IrisShaderCompatUtils.getCurrentShaderPackConfig().isPresent() &&
-                    IrisShaderCompatUtils.getCurrentShaderPackConfig().get().getProcessor().needsPreProcessExposure(
-                            IrisShaderCompatUtils.getCurrentShaderPackConfig().get(),
-                            SuperResolution.getCurrentAlgorithm(),
-                            SuperResolution.getAlgorithmDescription()
-                    )) {
-                addTextureInfoWithPreprocessResources(ctx, "dispatcher_exposure", "Exposure", exposureInfo);
-
-            } else {
-                addTextureInfo(ctx, "dispatcher_exposure", "Exposure", exposureInfo);
-
-            }
-        }
-
-    }
-
-    @Override
     public void destroy() {
         IrisShaderCompatUpscaleDispatcher.clearInteropResourceContext();
         renderTargets.clear();
         InteropResourcesPreprocessor.destroy();
         SRCompatV2Processor.destroyPipelineCache();
         SRCompatV3Processor.destroyPipelineCache();
-    }
-
-    private void addTextureInfo(ImGuiDebugContext ctx, String id, String label, ShaderCompatTextureInfo info) {
-        ctx.addTexture(id, label, info.getInternalTexture(), "Internal Texture", true);
-    }
-
-    private void addTextureInfoWithPreprocessResources(ImGuiDebugContext ctx, String id, String label, ShaderCompatTextureInfo info) {
-        ctx.addTexture(id, label, info.getInternalTexture(), "Internal Texture", true);
-        ctx.addTexture(id + ".preprocess_in", label + " PreProcess Input", info.getPreProcessInputTexture(), "PreProcess Input", true);
-        ctx.addTexture(id + ".preprocess_out", label + " PreProcess Output", info.getPreProcessOutputTexture(), "PreProcess Output", true);
     }
 
     @Nullable

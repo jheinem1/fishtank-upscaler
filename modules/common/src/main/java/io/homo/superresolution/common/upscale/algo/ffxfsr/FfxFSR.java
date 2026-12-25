@@ -41,22 +41,15 @@ import static io.homo.superresolution.api.interop.InteropResourceType.*;
 
 public class FfxFSR extends SRApiAlgorithm {
 
-    private FSRVersion version;
-
     @Override
     protected void recreateSRApiContext(InitializationDescription desc, InteropResourceAccess resources) {
-        FSRVersion configured = SuperResolutionConfig.SPECIAL.FSR.VERSION.get();
-        version = configured.resolve();
-        if (version != configured) {
-            SuperResolution.LOGGER.warn("FSR 4 Vulkan is unavailable or missing runtime libraries; using FSR 2");
-        }
-        boolean fsr4 = version == FSRVersion.V4;
-        var library = fsr4 ? NativeLibManager.LIB_SUPER_RESOLUTION_FSR4 : NativeLibManager.LIB_SUPER_RESOLUTION_FSR;
+        FSRVersion version = SuperResolutionConfig.SPECIAL.FSR.VERSION.get();
+        var library = NativeLibManager.LIB_SUPER_RESOLUTION_FSR;
         if (library == null) {
             throw new IllegalStateException("FSR native library not available");
         }
         Path directory = SuperResolutionConstants.NATIVE_LIBRARIES_DIR.getPath().toAbsolutePath();
-        String entry = fsr4 ? "srGetFfxFSR4UpscaleProviders" : "srGetFfxFSRUpscaleProviders";
+        String entry = "srGetFfxFSRUpscaleProviders";
         SRReturnCode loadCode = SuperResolutionNativeAPI.srLoadUpscaleProvidersFromLibrary(
                 library.getTargetPath(directory).toString(), entry, entry + "Count");
         if (loadCode != SRReturnCode.OK) {
@@ -100,13 +93,6 @@ public class FfxFSR extends SRApiAlgorithm {
                             flags
                     )
             ) {
-                if (fsr4) {
-                    SRReturnCode pathCode = upscaleContextDesc.getExtraParams().setString(
-                            "ffxApiDllPath", directory.resolve(FSRVersion.LOADER_DLL).toString());
-                    if (pathCode != SRReturnCode.OK) {
-                        throw new IllegalStateException("Failed to configure FSR 4 loader: " + pathCode);
-                    }
-                }
                 this.context = new SRUpscaleContext(0);
                 SRReturnCode createUpscaleContextCode = SuperResolutionNativeAPI.srCreateUpscaleContext(context, provider, upscaleContextDesc);
                 if (createUpscaleContextCode != SRReturnCode.OK) {
@@ -169,7 +155,7 @@ public class FfxFSR extends SRApiAlgorithm {
             desc.setCameraFovAngleVertical((float) Math.toRadians(resource.frameData().verticalFov()));
             desc.setViewSpaceToMetersFactor(1.0f);
             desc.setReset(consumeHistoryReset());
-            desc.setFlags(version == FSRVersion.V4 ? 0 : 1);
+            desc.setFlags(1);
 
             SRReturnCode code = SuperResolutionNativeAPI.srDispatchUpscale(context, desc);
             if (code != SRReturnCode.OK) {

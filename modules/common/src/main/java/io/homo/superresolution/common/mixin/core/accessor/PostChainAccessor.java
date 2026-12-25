@@ -29,7 +29,6 @@ import java.util.List;
 
 @Mixin(value = PostChain.class)
 public interface PostChainAccessor {
-    #if MC_VER < MC_1_21_4
     @Mutable
     @Accessor(value = "screenTarget")
     void setScreenTarget(RenderTarget screenTarget);
@@ -48,5 +47,4 @@ public interface PostChainAccessor {
 
     @Accessor(value = "passes")
     List<PostPass> getPasses();
-    #endif
 }

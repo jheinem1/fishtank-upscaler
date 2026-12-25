@@ -21,14 +21,10 @@ package io.homo.superresolution.core;
 import io.homo.superresolution.api.platform.OperatingSystemType;
 import io.homo.superresolution.api.platform.Platform;
 import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.minecraft.B3DVulkanBridge;
-import io.homo.superresolution.common.presentation.PresentationBackendManager;
-import io.homo.superresolution.common.presentation.vulkan.VulkanPresentationFeature;
 import io.homo.superresolution.core.graphics.opengl.GlRenderSystem;
 import io.homo.superresolution.core.graphics.system.IRenderSystem;
 import io.homo.superresolution.core.graphics.vulkan.VkRenderSystem;
 import io.homo.superresolution.core.graphics.vulkan.VulkanException;
-import io.homo.superresolution.core.streamline.Streamline;
 import io.homo.superresolution.core.utils.ThrowableUtil;
 import org.lwjgl.vulkan.KHRExternalMemoryFd;
 import org.lwjgl.vulkan.KHRExternalSemaphoreFd;
@@ -59,7 +55,6 @@ public class RenderSystems {
         opengl.initRenderSystem();
         initVulkan();
     }
-
 
     public static synchronized void destroy() {
         Throwable failure = null;
@@ -109,55 +104,8 @@ public class RenderSystems {
         return true;
     }
 
-    public static synchronized boolean initBorrowedB3DVulkanIfAvailable() {
-        #if MC_VER >= MC_26_2
-        if (vulkan != null) {
-            if (!vulkan.isInitialized()) {
-                throw new IllegalStateException("An incomplete Vulkan wrapper is retained for cleanup");
-            }
-            return true;
-        }
-        if (!B3DVulkanBridge.isB3DVulkanBackend()) {
-            return false;
-        }
-        try {
-            VK.create();
-        } catch (Exception | Error e) {
-            if (e.getMessage() == null || !e.getMessage().contains("Vulkan has already been created")) {
-                VkRenderSystem.LOGGER.error("Vulkan initialization failed; the Vulkan runtime may be missing. Error: {}", e.getMessage());
-                VkRenderSystem.LOGGER.error("Vulkan initialization failure details", e);
-                return false;
-            }
-        }
-        try {
-            vulkan = VkRenderSystem.borrowed(
-                    B3DVulkanBridge.vkInstance(),
-                    B3DVulkanBridge.vkPhysicalDevice(),
-                    B3DVulkanBridge.vkDevice(),
-                    B3DVulkanBridge.graphicsQueue(),
-                    B3DVulkanBridge.graphicsQueueFamilyIndex()
-            );
-            vulkan.initializeBorrowedPresentation();
-            return true;
-        } catch (Throwable t) {
-            VkRenderSystem.LOGGER.error("Unable to create a Vulkan device from Blaze3D", t);
-            cleanupFailedVulkanInitialization(t);
-            if (PresentationBackendManager.isVulkanPresentationRequested()) {
-                throw new IllegalStateException("Borrowed Vulkan presentation initialization failed", t);
-            }
-            return false;
-        }
-        #else
-        return false;
-        #endif
-    }
-
     private static void initVulkan() {
         if (SuperResolutionConfig.isSkipInitVulkan()) {
-            if (PresentationBackendManager.isVulkanPresentationRequested()) {
-                PresentationBackendManager.disableAfterFailure(
-                        new IllegalStateException("Vulkan presentation was selected but Vulkan initialization is disabled"));
-            }
             return;
         }
 
@@ -168,10 +116,6 @@ public class RenderSystems {
             if (message == null || !message.contains("Vulkan has already been created")) {
                 VkRenderSystem.LOGGER.error("Vulkan initialization failed; the Vulkan runtime may be missing. Error: {}", e.getMessage());
                 VkRenderSystem.LOGGER.error("Vulkan initialization failure details", e);
-                if (PresentationBackendManager.isVulkanPresentationRequested()) {
-                    PresentationBackendManager.disableAfterFailure(e);
-                    throw new RuntimeException("Vulkan presentation requires a working Vulkan loader", e);
-                }
                 return;
             }
         }
@@ -180,24 +124,21 @@ public class RenderSystems {
                 .addInstanceExtension(VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME)
                 .addInstanceExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME)
                 .addDeviceExtension(VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME)
-                .addDeviceExtension(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME)//XeSS
-                .addDeviceExtension(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)//XeSS
-                .addDeviceExtension(VK_KHR_SHADER_INTEGER_DOT_PRODUCT_EXTENSION_NAME)//XeSS
+                .addDeviceExtension(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME)
+                .addDeviceExtension(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)
+                .addDeviceExtension(VK_KHR_SHADER_INTEGER_DOT_PRODUCT_EXTENSION_NAME)
                 .addDeviceExtension(VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME)
                 .addDeviceExtension(VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME)
                 .addDeviceExtension(VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME)
                 .addDeviceExtension("VK_EXT_descriptor_indexing")
-                .addDeviceExtension("VK_NVX_binary_import")
-                .addDeviceExtension("VK_NVX_image_view_handle")
                 .addDeviceExtension(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME)
                 .addDeviceExtension(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME)
                 .addDeviceExtension(VK_EXT_PRIVATE_DATA_EXTENSION_NAME)
-                .addDeviceExtension("VK_NV_optical_flow")//DLSS-FG
-                .addDeviceExtension("VK_KHR_synchronization2")//DLSS-FG
-                .addDeviceExtension("VK_KHR_format_feature_flags2")//DLSS-FG
-                .addDeviceExtension("VK_KHR_timeline_semaphore")//DLSS-FG
-                .addDeviceExtension("VK_EXT_calibrated_timestamps")//DLSS-FG
-                .addDeviceExtension("VK_EXT_shader_subgroup_partitioned");//Iris
+                .addDeviceExtension("VK_KHR_synchronization2")
+                .addDeviceExtension("VK_KHR_format_feature_flags2")
+                .addDeviceExtension("VK_KHR_timeline_semaphore")
+                .addDeviceExtension("VK_EXT_calibrated_timestamps")
+                .addDeviceExtension("VK_EXT_shader_subgroup_partitioned");
         if (Platform.currentPlatform.getOS().type == OperatingSystemType.WINDOWS) {
             vulkan.addDeviceExtension("VK_KHR_compute_shader_derivatives")
                     .addDeviceExtension("VK_EXT_subgroup_size_control")
@@ -214,24 +155,15 @@ public class RenderSystems {
         } catch (VulkanException vkException) {
             VkRenderSystem.LOGGER.error("Vulkan initialization failed; Vulkan has been disabled", vkException);
             cleanupFailedVulkanInitialization(vkException);
-            if (PresentationBackendManager.isVulkanPresentationRequested()) {
-                PresentationBackendManager.disableAfterFailure(vkException);
-                throw vkException;
-            }
         } catch (Throwable e) {
             VkRenderSystem.LOGGER.error("Vulkan initialization failed with an unknown error; Vulkan has been disabled", e);
             cleanupFailedVulkanInitialization(e);
-            if (PresentationBackendManager.isVulkanPresentationRequested()) {
-                PresentationBackendManager.disableAfterFailure(e);
-                throw new RuntimeException("Vulkan presentation initialization failed", e);
-            }
         }
         vulkan = null;
     }
 
     private static void cleanupFailedVulkanInitialization(Throwable failure) {
         try {
-            VulkanPresentationFeature.shutdown();
             if (vulkan != null) {
                 vulkan.destroyRenderSystem();
                 vulkan = null;
@@ -253,6 +185,6 @@ public class RenderSystems {
     }
 
     public static IRenderSystem current() {
-        return B3DVulkanBridge.isB3DVulkanBackend() ? vulkan : opengl;
+        return opengl;
     }
 }

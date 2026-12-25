@@ -28,17 +28,6 @@ public class CompositeRendererPassMixin implements NamedCompositePass {
     @Unique
     private String superresolution$name0;
 
-    #if MC_VER <= MC_1_20_1
-    @Override
-    public String superresolution$getName() {
-        return superresolution$name0;
-    }
-
-    @Override
-    public void superresolution$setName(String name) {
-        superresolution$name0 = name;
-    }
-    #else
     @Shadow
     String name;
 
@@ -51,5 +40,4 @@ public class CompositeRendererPassMixin implements NamedCompositePass {
     public void superresolution$setName(String name) {
         this.name = name;
     }
-    #endif
 }

@@ -23,12 +23,7 @@ import com.google.common.collect.ImmutableSet;
 import io.homo.irisapi.mixin.composite.CompositeRendererAccessor;
 import io.homo.irisapi.mixin.composite.IrisRenderingPipelineAccessor;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-#if MC_VER >= MC_26_3
-import net.irisshaders.iris.targets.CustomImage;
-import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
-#else
 import net.irisshaders.iris.gl.image.GlImage;
-#endif
 import net.irisshaders.iris.gl.texture.TextureAccess;
 import net.irisshaders.iris.pathways.CenterDepthSampler;
 import net.irisshaders.iris.pipeline.CompositeRenderer;
@@ -95,9 +90,6 @@ public class CompositeRendererAccessorImpl_After1201 implements ICompositeRender
     @Override
     public void setPipeline(WorldRenderingPipeline pipeline) {
         ((CompositeRendererAccessor)compositeRenderer).sr_irisapi$setPipeline(
-                #if MC_VER >= MC_26_3
-                (IrisRenderingPipeline)
-                #endif
                 pipeline);
     }
 
@@ -163,22 +155,14 @@ public class CompositeRendererAccessorImpl_After1201 implements ICompositeRender
 
     @Override
     public Set<
-            #if MC_VER >= MC_26_3
-            CustomImage
-            #else
             GlImage
-            #endif
             > getCustomImages() {
         return ((CompositeRendererAccessor)compositeRenderer).sr_irisapi$getCustomImages();
     }
 
     @Override
     public void setCustomImages(Set<
-            #if MC_VER >= MC_26_3
-            CustomImage
-            #else
             GlImage
-            #endif
             > customImages) {
         ((CompositeRendererAccessor)compositeRenderer).sr_irisapi$setCustomImages(customImages);
     }

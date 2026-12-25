@@ -18,8 +18,6 @@
 
 package io.homo.superresolution.core.utils;
 
-import io.homo.superresolution.thirdparty.nanovg.NanoVGColor;
-
 public class Color {
     private final int[] color;
 
@@ -47,14 +45,6 @@ public class Color {
                     ((Color) object).green(),
                     ((Color) object).blue(),
                     ((Color) object).alpha()
-            );
-        }
-        if (object instanceof NanoVGColor) {
-            return Color.rgba(
-                    ((NanoVGColor) object).red(),
-                    ((NanoVGColor) object).green(),
-                    ((NanoVGColor) object).blue(),
-                    ((NanoVGColor) object).alpha()
             );
         }
         return new Color(ColorUtil.toArray(object));

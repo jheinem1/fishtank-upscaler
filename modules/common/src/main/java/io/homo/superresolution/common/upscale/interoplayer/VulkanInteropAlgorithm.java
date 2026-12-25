@@ -14,7 +14,6 @@ public abstract class VulkanInteropAlgorithm
             SRRenderApiType inputApi) {
         return switch (inputApi) {
             case OPENGL -> new OpenGLToVulkanInterop();
-            case VULKAN -> new VulkanToVulkanInterop();
             default -> throw new UnsupportedOperationException(
                     "Unsupported input API for Vulkan providers: " + inputApi);
         };

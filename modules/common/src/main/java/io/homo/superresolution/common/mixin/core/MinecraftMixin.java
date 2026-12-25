@@ -20,18 +20,11 @@ package io.homo.superresolution.common.mixin.core;
 
 import com.mojang.blaze3d.platform.Window;
 import io.homo.superresolution.common.SuperResolution;
-import io.homo.superresolution.common.lowlatency.LowLatency;
-import io.homo.superresolution.common.debug.GpuHangWatchdog;
-import io.homo.superresolution.common.lowlatency.FrameStartScheduler;
-import io.homo.superresolution.common.minecraft.B3DVulkanBridge;
 import io.homo.superresolution.common.minecraft.GameFrameIndex;
 import io.homo.superresolution.common.minecraft.MinecraftUtils;
 import io.homo.superresolution.common.minecraft.MinecraftWindow;
 import io.homo.superresolution.common.minecraft.handler.RenderHandlerManager;
-import io.homo.superresolution.common.perf.PerformanceTracker;
-import io.homo.superresolution.common.presentation.PresentationBackendManager;
-import io.homo.superresolution.core.gui.core.backends.nanovg.NanoVGBackend;
-import io.homo.superresolution.core.gui.b3d.B3DGuiVulkanUiRenderer;
+import io.homo.superresolution.common.minecraft.FrameTimer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -58,25 +51,11 @@ public abstract class MinecraftMixin {
     private int super_resolution$cacheWidth = 0;
     @Unique
     private int super_resolution$cacheHeight = 0;
-    @Unique
-    private boolean super_resolution$b3dVulkanFrame = false;
-    #if MC_VER >= MC_26_3
-    @Unique
-    private boolean super_resolution$stoppedBorrowedVulkan = false;
-    #endif
 
-    #if !(MC_VER <= MC_1_20_1)
-    #if MC_VER <= MC_1_20_1
-    @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;setOverlay(Lnet/minecraft/client/gui/screens/Overlay;)V", unsafe = true), method = "<init>")
-    #elif MC_VER > MC_26_1_2
-    @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V", unsafe = true), method = "<init>")
-    #else
     @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V"), method = "<init>")
-    #endif
     private void onClientStarted(net.minecraft.client.main.GameConfig data, CallbackInfo ci) {
         SuperResolution.onClientStarted();
     }
-    #endif
 
     @Inject(at = @At(value = "RETURN"), method = "onGameLoadFinished")
     private void onLoadDone(CallbackInfo ci) {
@@ -86,32 +65,9 @@ public abstract class MinecraftMixin {
 
     @Inject(at = @At(value = "HEAD"), method = "runTick")
     private void onRenderBegin(CallbackInfo ci) {
-        // Include Reflex pacing in the CPU frame delta used by GUI animations.
-        PerformanceTracker.beginFrame();
-        // Vulkan timestamps land a few frames after the work was recorded, so drain
-        // whatever is ready once per frame on the render thread.
-        PresentationBackendManager.collectGpuTimestamps();
+        FrameTimer.begin();
         if (SuperResolution.gameIsLoaded) {
-            int frameIndex = GameFrameIndex.beginFrame();
-            LowLatency.beginFrame(frameIndex);
-            // With frame generation on Minecraft's Vulkan backend, each frame starts so that its
-            // submission reaches the GPU as frame generation finishes the previous frame.
-            FrameStartScheduler.awaitFrameStart();
-            // Tracked on its own so the Frame chart's variance can be attributed. The
-            // sleep stays inside the Frame sample by design (see above), but it is a
-            // latency control loop rather than render cost, and when the GPU is
-            // saturated it dominates the frame and hunts.
-            PerformanceTracker.push("Reflex Sleep");
-            LowLatency.sleep();
-            PerformanceTracker.pop("Reflex Sleep");
-            FrameStartScheduler.onSimulationStart();
-            LowLatency.beginSimulation();
-        }
-        if (B3DVulkanBridge.isB3DVulkanBackend()) {
-            super_resolution$b3dVulkanFrame = true;
-            PerformanceTracker.push("Frame");
-            RenderHandlerManager.onFrameBegin();
-            return;
+            GameFrameIndex.beginFrame();
         }
         if (super_resolution$cacheWidth != RenderHandlerManager.getScreenWidth() || super_resolution$cacheHeight != RenderHandlerManager.getScreenHeight()) {
             super_resolution$cacheWidth = RenderHandlerManager.getScreenWidth();
@@ -119,34 +75,15 @@ public abstract class MinecraftMixin {
             MinecraftUtils.resize();
         }
         GL11.glViewport(0, 0, RenderHandlerManager.getScreenWidth(), RenderHandlerManager.getScreenHeight());
-        PerformanceTracker.push("Frame");
         RenderHandlerManager.onFrameBegin();
     }
 
     @Inject(at = @At(value = "RETURN"), method = "runTick")
     private void onRenderEnd(CallbackInfo ci) {
-        if (super_resolution$b3dVulkanFrame) {
-            super_resolution$b3dVulkanFrame = false;
-        }
         RenderHandlerManager.onFrameEnd();
-        PerformanceTracker.pop("Frame");
-        SuperResolution.onClientTickEnd();
+        FrameTimer.end();
     }
 
-    #if MC_VER >= MC_26_2
-    @Inject(method = "renderFrame", at = @At(value = "INVOKE",
-            #if MC_VER >= MC_26_3
-            target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;submit()V",
-            #else
-            target = "Lcom/mojang/blaze3d/systems/CommandEncoder;submit()V",
-            #endif
-            shift = At.Shift.AFTER))
-    private void super_resolution$onUiCommandsSubmitted(CallbackInfo ci) {
-        B3DGuiVulkanUiRenderer.onGameSubmission();
-    }
-    #endif
-
-    #if MC_VER <= MC_1_21_11
     @Inject(method = "resizeDisplay", at = @At(value = "HEAD"), cancellable = true)
     private void onResize(CallbackInfo ci) {
         if (
@@ -156,55 +93,6 @@ public abstract class MinecraftMixin {
             ci.cancel();
         }
     }
-    #else
-    @Inject(method = "resizeGui", at = @At(value = "HEAD"), cancellable = true)
-    private void onResize(CallbackInfo ci) {
-        if (
-                MinecraftWindow.getWindowSourceWidth() <= 1 ||
-                        MinecraftWindow.getWindowSourceHeight() <= 1
-        ) {
-            ci.cancel();
-        }
-    }
-    #endif
-    #if MC_VER >= MC_26_3
-    @Inject(method = "close", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;close()V"))
-    private void super_resolution$stopBorrowedVulkan(CallbackInfo ci) {
-        if (B3DVulkanBridge.isB3DVulkanBackend()) {
-            super_resolution$stoppedBorrowedVulkan = true;
-            SuperResolution.onClientStopping();
-            SuperResolution.onClientStopped();
-        }
-    }
-    #endif
-    #if MC_VER > MC_26_1_2
-    // close() destroys the GL context (RenderSystem.shutdownRenderer) and then the window
-    // (Window.close) before onDestroy below runs Super Resolution's teardown. Stop presenting
-    // first, while both still exist, so the frame-generation workers do not present queued
-    // frames into the surface of a destroyed window (VK_ERROR_SURFACE_LOST_KHR).
-    @Inject(method = "close", at = @At("HEAD"))
-    private void super_resolution$retirePresentation(CallbackInfo ci) {
-        GpuHangWatchdog.shutdown();
-        PresentationBackendManager.retirePresentation();
-    }
-
-    @Inject(method = "close", at = @At("HEAD"))
-    private void super_resolution$closeNanoVG(CallbackInfo ci) {
-        NanoVGBackend.destroy();
-    }
-
-    //just like fabric's invoke point
-    @Inject(method = "close",at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/Window;close()V",shift = At.Shift.AFTER))
-    public void onDestroy(CallbackInfo ci) {
-        #if MC_VER >= MC_26_3
-        if (super_resolution$stoppedBorrowedVulkan) {
-            return;
-        }
-        #endif
-        SuperResolution.onClientStopping();
-        SuperResolution.onClientStopped();
-    }
-    #else
 
     // Resource cleanup runs early (at the "Stopping!" log) while the interop OpenGL
     // context is still current. The OpenGL context and Vulkan device are torn down at
@@ -220,6 +108,5 @@ public abstract class MinecraftMixin {
     public void super_resolution$onDestroyTail(CallbackInfo ci) {
         SuperResolution.onClientStopped();
     }
-    #endif
 
 }

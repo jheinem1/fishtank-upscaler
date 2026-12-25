@@ -66,12 +66,12 @@ public class Requirement {
     }
 
     public Requirement isTrue(Supplier<Boolean> dep) {
-        additionalChecks.add(Objects.requireNonNull(dep, "dep不能为null"));
+        additionalChecks.add(Objects.requireNonNull(dep, "dep must not be null"));
         return this;
     }
 
     public Requirement isFalse(Supplier<Boolean> dep) {
-        additionalChecks.add(() -> !Objects.requireNonNull(dep, "dep不能为null").get());
+        additionalChecks.add(() -> !Objects.requireNonNull(dep, "dep must not be null").get());
         return this;
     }
 
@@ -181,7 +181,7 @@ public class Requirement {
     }
 
     public Requirement requiredGlExtension(String name) {
-        this.requiredGlExtensions.add(Objects.requireNonNull(name, "扩展名称不能为null"));
+        this.requiredGlExtensions.add(Objects.requireNonNull(name, "extension name must not be null"));
         return this;
     }
 
@@ -264,7 +264,6 @@ public class Requirement {
                 .toList();
     }
 
-
     public Set<OperatingSystem> getSupportedOS() {
         return Collections.unmodifiableSet(supportedOS);
     }
@@ -282,7 +281,7 @@ public class Requirement {
     }
 
     public Requirement addSupportedOS(OperatingSystem operatingSystem) {
-        supportedOS.add(Objects.requireNonNull(operatingSystem, "操作系统配置不能为null"));
+        supportedOS.add(Objects.requireNonNull(operatingSystem, "operating system must not be null"));
         return this;
     }
 

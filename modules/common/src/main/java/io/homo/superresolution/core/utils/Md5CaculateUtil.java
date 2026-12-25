@@ -60,12 +60,4 @@ public class Md5CaculateUtil {
             return null;
         }
     }
-
-    public static void main(String[] args) {
-        System.out.println(getMD5(new File("I:/super_resolution_moddev/superresolution/modules/common/src/main/resources/lib/libSuperResolution+win64.dll")));
-        System.out.println(getMD5(new File("I:/super_resolution_moddev/superresolution/modules/common/src/main/resources/lib/libSuperResolution+android.so")));
-        System.out.println(getMD5(new File("I:/super_resolution_moddev/superresolution/modules/common/src/main/resources/lib/libSuperResolution+linux64.so")));
-
-
-    }
 }

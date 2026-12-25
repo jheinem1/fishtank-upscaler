@@ -26,22 +26,11 @@ import io.homo.superresolution.core.graphics.impl.texture.TextureFormat;
 import io.homo.superresolution.core.utils.ColorUtil;
 
 import java.util.List;
-#if MC_VER >= MC_26_3
-import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
-import com.mojang.renderpearl.backend.vulkan.VulkanConst;
-import io.homo.superresolution.core.RenderSystems;
-import io.homo.superresolution.core.graphics.impl.texture.TextureType;
-import io.homo.superresolution.core.graphics.impl.texture.TextureUsages;
-import io.homo.superresolution.core.graphics.vulkan.VulkanExternalTexture;
-import static org.lwjgl.vulkan.VK10.VK_IMAGE_LAYOUT_GENERAL;
-#endif
 
-#if MC_VER < MC_1_21_4
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL30;
 
 import java.util.List;
-#endif
 
 
 public class MinecraftRenderTargetWrapper implements IBindableFrameBuffer {
@@ -61,22 +50,7 @@ public class MinecraftRenderTargetWrapper implements IBindableFrameBuffer {
     }
 
     public void clearFrameBuffer() {
-        #if MC_VER > MC_26_1_2
-        throw new UnsupportedOperationException();
-        #else
-        #if MC_VER < MC_1_21_4
         this.renderTarget.clear(Minecraft.ON_OSX);
-        #elif MC_VER > MC_1_21_4
-        com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
-                java.util.Objects.requireNonNull(renderTarget.getColorTexture()),
-                clearColor,
-                java.util.Objects.requireNonNull(renderTarget.getDepthTexture()),
-                0.0f
-        );
-        #else
-        this.renderTarget.clear();
-        #endif
-        #endif
 
     }
 
@@ -91,11 +65,7 @@ public class MinecraftRenderTargetWrapper implements IBindableFrameBuffer {
     }
 
     public void resizeFrameBuffer(int width, int height) {
-        #if MC_VER < MC_1_21_4
         this.renderTarget.resize(width, height, Minecraft.ON_OSX);
-        #else
-        this.renderTarget.resize(width, height);
-        #endif
     }
 
     @Override
@@ -110,24 +80,15 @@ public class MinecraftRenderTargetWrapper implements IBindableFrameBuffer {
 
     @Override
     public void destroy() {
-        #if MC_VER >= MC_26_3
-        if (B3DVulkanBridge.isB3DVulkanBackend()) {
-            return;
-        }
-        #endif
         renderTarget.destroyBuffers();
     }
 
     public void bind(FrameBufferBindPoint bindPoint, boolean setViewport) {
-        #if MC_VER > MC_1_21_4
-        org.lwjgl.opengl.GL30.glBindFramebuffer(GlFrameBuffer.resolveBindTarget(bindPoint), MinecraftRenderTargetUtil.getFboId(renderTarget));
-        #else
         if (bindPoint == FrameBufferBindPoint.Read) {
             renderTarget.bindRead();
         } else {
             renderTarget.bindWrite(setViewport);
         }
-        #endif
 
     }
 
@@ -141,40 +102,15 @@ public class MinecraftRenderTargetWrapper implements IBindableFrameBuffer {
 
     @Override
     public int getTextureId(FrameBufferAttachmentType attachmentType) {
-        #if MC_VER > MC_1_21_4
-        return switch (attachmentType) {
-            case Color -> MinecraftRenderTargetUtil.getColorTexId(renderTarget);
-            case AnyDepth, Depth, DepthStencil -> MinecraftRenderTargetUtil.getDepthTexId(renderTarget);
-        };
-        #else
         return switch (attachmentType) {
             case Color -> renderTarget.getColorTextureId();
             case AnyDepth, Depth, DepthStencil -> renderTarget.getDepthTextureId();
         };
-        #endif
 
     }
 
     @Override
     public ITexture getTexture(FrameBufferAttachmentType attachmentType) {
-        #if MC_VER >= MC_26_3
-        if (B3DVulkanBridge.isB3DVulkanBackend()) {
-            var view = attachmentType == FrameBufferAttachmentType.Color
-                    ? renderTarget.getColorTextureView() : renderTarget.getDepthTextureView();
-            if (view == null || view.isClosed() || view.texture().isClosed()) {
-                return null;
-            }
-            if (!(view instanceof VulkanGpuTextureView vkView)) {
-                throw new IllegalStateException("Minecraft Vulkan render target has a non-Vulkan view");
-            }
-            return VulkanExternalTexture.fixedLayout(RenderSystems.vulkan().device(),
-                    vkView.texture().vkImage(), vkView.vkImageView(),
-                    TextureFormat.fromVk(VulkanConst.toVk(view.texture().getFormat())),
-                    TextureType.Texture2D, view.getWidth(0), view.getHeight(0), view.mipLevels(),
-                    VK_IMAGE_LAYOUT_GENERAL,
-                    TextureUsages.create().sampler().transferSource());
-        }
-        #endif
         return switch (attachmentType) {
             case Color -> FrameBufferTextureAdapter.ofColor(this);
             case AnyDepth, Depth, DepthStencil -> FrameBufferTextureAdapter.ofDepth(this);
@@ -183,20 +119,12 @@ public class MinecraftRenderTargetWrapper implements IBindableFrameBuffer {
 
     @Override
     public long handle() {
-        #if MC_VER > MC_1_21_4
-        return MinecraftRenderTargetUtil.getFboId(renderTarget);
-        #else
         return renderTarget.frameBufferId;
-        #endif
     }
 
     @Override
     public void setClearColorRGBA(float red, float green, float blue, float alpha) {
-        #if MC_VER > MC_1_21_4
-        clearColor = ColorUtil.color((int) (alpha * 255), (int) (red * 255), (int) (green * 255), (int) (blue * 255));
-        #else
         renderTarget.setClearColor(red, green, blue, alpha);
-        #endif
 
     }
 
@@ -207,11 +135,7 @@ public class MinecraftRenderTargetWrapper implements IBindableFrameBuffer {
 
     @Override
     public TextureFormat getDepthTextureFormat() {
-        #if MC_VER > MC_1_21_5
         return TextureFormat.DEPTH32F;
-        #else
-        return TextureFormat.DEPTH32F;
-        #endif
     }
 
 

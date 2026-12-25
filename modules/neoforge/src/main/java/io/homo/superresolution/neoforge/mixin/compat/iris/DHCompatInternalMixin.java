@@ -22,7 +22,6 @@ package io.homo.superresolution.neoforge.mixin.compat.iris;
 import org.spongepowered.asm.mixin.Mixin;
 
 
-#if MC_VER < MC_26_3
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -53,25 +52,11 @@ public class DHCompatInternalMixin {
 
     @Unique
     private void sr$reconnectTextures(int depthTex) {
-        #if MC_VER < MC_1_21_5
         if (dhTerrainFramebuffer != null) {
             dhTerrainFramebuffer.addDepthAttachment(depthTex);
         }
         if (dhWaterFramebuffer != null) {
             dhWaterFramebuffer.addDepthAttachment(depthTex);
         }
-        #else
-        if (dhTerrainFramebuffer != null) {
-            dhTerrainFramebuffer.addDepthAttachmentBypass(depthTex);
-        }
-        if (dhWaterFramebuffer != null) {
-            dhWaterFramebuffer.addDepthAttachmentBypass(depthTex);
-        }
-        #endif
     }
 }
-#else
-@Mixin(targets = "net.irisshaders.iris.compat.dh.DHCompatInternal", remap = false)
-public class DHCompatInternalMixin {
-}
-#endif

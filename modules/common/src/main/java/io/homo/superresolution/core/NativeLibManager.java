@@ -21,9 +21,6 @@ package io.homo.superresolution.core;
 import io.homo.superresolution.api.platform.OperatingSystem;
 import io.homo.superresolution.api.platform.OperatingSystemType;
 import io.homo.superresolution.api.platform.SystemArchitecture;
-import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.framegeneration.FrameGenerationDescriptions;
-import io.homo.superresolution.common.presentation.PresentationBackendManager;
 import io.homo.superresolution.core.utils.MessageBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,83 +42,22 @@ public class NativeLibManager {
     public static final String BASE_PATH = "lib";
     public static final Logger LOGGER = LoggerFactory.getLogger("SuperResolution/NativeLib");
 
-    #if USE_DEBUG_LIB == 1
-    public static final boolean USE_DEBUG_LIB = true;
-    #else
     public static final boolean USE_DEBUG_LIB = false;
-    #endif
     private static final List<NativeLib> libs = new ArrayList<>();
     public static NativeLib LIB_SUPER_RESOLUTION = null;
     public static NativeLib LIB_SUPER_RESOLUTION_FSR = null;
-    public static NativeLib LIB_SUPER_RESOLUTION_FSR4 = null;
-    public static NativeLib LIB_SUPER_RESOLUTION_XESS = null;
-    public static NativeLib LIB_SUPER_RESOLUTION_NGX = null;
-    public static NativeLib LIB_SUPER_RESOLUTION_STREAMLINE = null;
-    public static NativeLib LIB_NGX_DLSSG_SNIPPET = null;
     private static boolean nativeApiAvailable;
     private static boolean librariesExtracted;
     private static boolean librariesLoaded;
 
     static {
         OperatingSystem operatingSystem = new OperatingSystem();
-        if (operatingSystem.type == OperatingSystemType.WINDOWS && operatingSystem.arch == SystemArchitecture.X86_64) {
-            boolean shouldExtract = PresentationBackendManager.isVulkanPresentationRequested() && SuperResolutionConfig.CURRENT_OS_TYPE == OperatingSystemType.WINDOWS;
-            boolean shouldLoad = FrameGenerationDescriptions.mayUseStreamline(
-                    SuperResolutionConfig.getFrameGenerationProvider());
-            LIB_SUPER_RESOLUTION = new NativeLib(
-                    "SuperResolution",
-                    true,
-                    true
-            );
-            LIB_SUPER_RESOLUTION_FSR = new NativeLib(
-                    "SuperResolutionFSR",
-                    false,
-                    false
-            );
-            LIB_SUPER_RESOLUTION_FSR4 = new NativeLib(
-                    "SuperResolutionFSR4",
-                    false,
-                    false
-            );
-            LIB_SUPER_RESOLUTION_XESS = new NativeLib(
-                    "SuperResolutionXeSS",
-                    false,
-                    false
-            );
-            LIB_SUPER_RESOLUTION_NGX = new NativeLib(
-                    "SuperResolutionNGX",
-                    false,
-                    false
-            );
-            LIB_SUPER_RESOLUTION_STREAMLINE = new NativeLib(
-                    "SuperResolutionStreamline",
-                    shouldLoad,
-                    shouldExtract
-            );
-
-            libs.add(LIB_SUPER_RESOLUTION);
-            libs.add(LIB_SUPER_RESOLUTION_FSR);
-            libs.add(LIB_SUPER_RESOLUTION_FSR4);
-            libs.add(LIB_SUPER_RESOLUTION_XESS);
-            libs.add(LIB_SUPER_RESOLUTION_NGX);
-            libs.add(LIB_SUPER_RESOLUTION_STREAMLINE);
-        } else if (operatingSystem.type == OperatingSystemType.ANDROID && operatingSystem.arch == SystemArchitecture.AARCH64) {
+        if (operatingSystem.type == OperatingSystemType.LINUX && operatingSystem.arch == SystemArchitecture.X86_64) {
             LIB_SUPER_RESOLUTION = new NativeLib("SuperResolution", true, true);
-            libs.add(LIB_SUPER_RESOLUTION);
-
-        } else if (operatingSystem.type == OperatingSystemType.LINUX && operatingSystem.arch == SystemArchitecture.X86_64) {
-            LIB_SUPER_RESOLUTION = new NativeLib("SuperResolution", true, true);
+            // The native API loads this one itself when the FSR context is created.
             LIB_SUPER_RESOLUTION_FSR = new NativeLib("SuperResolutionFSR", false, false);
-            LIB_SUPER_RESOLUTION_NGX = new NativeLib("SuperResolutionNGX", true, false);
-            LIB_NGX_DLSSG_SNIPPET = new NativeLib("libnvidia-ngx-dlssg", false, false, true);
             libs.add(LIB_SUPER_RESOLUTION);
             libs.add(LIB_SUPER_RESOLUTION_FSR);
-            libs.add(LIB_SUPER_RESOLUTION_NGX);
-            libs.add(LIB_NGX_DLSSG_SNIPPET);
-
-        } else if (operatingSystem.type == OperatingSystemType.MACOS && operatingSystem.arch == SystemArchitecture.AARCH64) {
-            LIB_SUPER_RESOLUTION = new NativeLib("SuperResolution", true, true);
-            libs.add(LIB_SUPER_RESOLUTION);
         }
     }
 
@@ -172,7 +108,7 @@ public class NativeLibManager {
             String errorMsg = String.join(", ", requiredFailures);
             LOGGER.error("Required dependency extraction failed: {}", errorMsg);
             MessageBox.createError(
-                    "SuperResolution在提取必要依赖库时失败，失败的库：%s".formatted(errorMsg),
+                    "Fishtank Upscaler could not extract a required native library: %s".formatted(errorMsg),
                     "Error"
             );
             throw new RuntimeException("Required dependency extraction failed: " + errorMsg);
@@ -277,15 +213,15 @@ public class NativeLibManager {
 
     private static String getExistingChecksum(Path filePath) {
         if (!Files.exists(filePath)) {
-            return "<不存在>";
+            return "<missing>";
         }
         if (!Files.isRegularFile(filePath)) {
-            return "<不是普通文件>";
+            return "<not a regular file>";
         }
         try (InputStream in = Files.newInputStream(filePath)) {
             return calculateChecksum(in);
         } catch (IOException e) {
-            return "<无法读取: %s>".formatted(e.getMessage());
+            return "<unreadable: %s>".formatted(e.getMessage());
         }
     }
 
@@ -305,18 +241,15 @@ public class NativeLibManager {
             IOException cause
     ) {
         StringBuilder message = new StringBuilder()
-                .append("无法替换 checksum 不一致的依赖库 ")
+                .append("Could not replace native library with a different checksum: ")
                 .append(filePath.toAbsolutePath())
-                .append("；内置 SHA-256: ")
+                .append("; bundled SHA-256: ")
                 .append(embeddedChecksum)
-                .append("；替换前 SHA-256: ")
+                .append("; SHA-256 before: ")
                 .append(previousChecksum)
-                .append("；当前 SHA-256: ")
+                .append("; SHA-256 now: ")
                 .append(currentChecksum);
-        if (new OperatingSystem().type == OperatingSystemType.WINDOWS) {
-            message.append("。目标 DLL 可能正被另一个 Minecraft 实例加载并锁定，请关闭使用旧 DLL 的实例后重试");
-        }
-        message.append("。原始错误: ").append(cause);
+        message.append(". Cause: ").append(cause);
         return new IOException(message.toString(), cause);
     }
 
@@ -346,7 +279,7 @@ public class NativeLibManager {
 
             if (Files.exists(targetPath)) {
                 LOGGER.warn(
-                        "{} checksum 不一致，将尝试替换；内置 SHA-256: {}；现有 SHA-256: {}；路径: {}",
+                        "{} has a different checksum and will be replaced; bundled SHA-256: {}; existing SHA-256: {}; path: {}",
                         library.fileName,
                         embeddedChecksum,
                         existingChecksum,

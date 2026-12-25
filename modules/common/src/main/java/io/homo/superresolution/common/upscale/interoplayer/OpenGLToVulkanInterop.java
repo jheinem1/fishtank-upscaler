@@ -25,12 +25,7 @@ import io.homo.superresolution.api.interop.InteropResourceDescription;
 import io.homo.superresolution.api.interop.InteropResourceRequirement;
 import io.homo.superresolution.api.interop.InteropResourceType;
 import io.homo.superresolution.common.config.SuperResolutionConfig;
-import io.homo.superresolution.common.framegeneration.FrameGeneration;
 import io.homo.superresolution.common.minecraft.handler.RenderHandlerManager;
-import io.homo.superresolution.common.perf.PerformanceTracker;
-import io.homo.superresolution.common.presentation.PresentationBackendManager;
-import io.homo.superresolution.common.presentation.capture.FrameCaptureManager;
-import io.homo.superresolution.common.presentation.capture.FrameResources;
 import io.homo.superresolution.common.upscale.DispatchResource;
 import io.homo.superresolution.common.upscale.InteropResourcesPreprocessor;
 import io.homo.superresolution.common.workmode.SRWorkModeManager;
@@ -50,20 +45,17 @@ import io.homo.superresolution.srapi.SRRenderApiType;
 
 import java.util.*;
 
-import static io.homo.superresolution.api.interop.InteropResourceRequirement.Presence.Required;
 import static io.homo.superresolution.api.interop.InteropResourceType.*;
 import static org.lwjgl.opengl.EXTSemaphore.*;
 import static org.lwjgl.opengl.GL11.glFinish;
 import static org.lwjgl.vulkan.VK10.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 
-public final class OpenGLToVulkanInterop implements InteropImplementation<VulkanCommandContext>,
-        VulkanInputCaptureInterop {
+public final class OpenGLToVulkanInterop implements InteropImplementation<VulkanCommandContext> {
     public static final int INITIAL_COMMAND_BUFFER_RING_SIZE = 4;
     private final VulkanCommandBufferRing commandBufferRing = new VulkanCommandBufferRing(
             INITIAL_COMMAND_BUFFER_RING_SIZE);
     private FrameResourcesSet frameResourcesSet;
     private InteropDispatchResource<VulkanCommandContext> pendingDispatch;
-    private int pendingTimestampSlot = -1;
     private boolean failed;
 
     private boolean flipInteropResourcesY;
@@ -214,30 +206,13 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
                 new InteropResourceSet(textures),
                 new VulkanCommandContext(commandBuffer));
         pendingDispatch = prepared;
-        VulkanTimestampProfiler profiler = vulkanDevice.timestampProfiler();
-        pendingTimestampSlot = profiler == null ? -1
-                : profiler.beginRegion(commandBuffer.getNativeCommandBuffer(), PerformanceTracker.VK_UPSCALE);
         try {
             signalInputTexturesReady(frameResourcesSet);
         } catch (RuntimeException | Error failure) {
             failed = true;
             pendingDispatch = null;
             prepared.commandContext().close();
-            if (profiler != null) {
-                profiler.cancelRegion(pendingTimestampSlot);
-            }
-            pendingTimestampSlot = -1;
             commandBuffer.reset();
-            throw failure;
-        }
-        try {
-            publishCaptureInputs(frameResourcesSet, dispatchResource);
-        } catch (RuntimeException | Error failure) {
-            try {
-                completeDispatch(prepared, false);
-            } catch (RuntimeException | Error recoveryFailure) {
-                failure.addSuppressed(recoveryFailure);
-            }
             throw failure;
         }
         return prepared;
@@ -251,17 +226,11 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
             throw new IllegalStateException("Vulkan dispatch context mismatch");
         }
         VulkanCommandBuffer commandBuffer = resource.commandContext().commandBuffer();
-        VulkanTimestampProfiler profiler = RenderSystems.vulkan().device().timestampProfiler();
         try {
             resource.commandContext().close();
             if (!success) {
                 commandBuffer.reset();
                 commandBuffer.begin();
-                if (profiler != null) {
-                    profiler.cancelRegion(pendingTimestampSlot);
-                }
-            } else if (profiler != null && pendingTimestampSlot >= 0) {
-                profiler.endRegion(commandBuffer.getNativeCommandBuffer(), pendingTimestampSlot);
             }
             if (commandBuffer.state() == CommandBufferState.Recording) {
                 commandBuffer.end();
@@ -281,12 +250,8 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
             }
         } catch (RuntimeException | Error failure) {
             failed = true;
-            if (profiler != null) {
-                profiler.cancelRegion(pendingTimestampSlot);
-            }
             throw failure;
         } finally {
-            pendingTimestampSlot = -1;
             pendingDispatch = null;
         }
     }
@@ -314,10 +279,6 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
 
     @Override
     public void awaitUsers() {
-        PresentationBackendManager.flushCapturedFrame();
-        if (frameResourcesSet != null) {
-            frameResourcesSet.awaitCaptureRelease();
-        }
         glFinish();
         RenderSystems.vulkan().device().getMainQueue().waitIdle();
     }
@@ -350,7 +311,6 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
     }
 
     private void publishOutput(FrameResourcesSet inFlight) {
-        PerformanceTracker.push(PerformanceTracker.GL_INTEROP_FLIP);
         GlTexture2D destination = inFlight.unpublishedSourceOutput;
         ICommandBuffer copy = RenderSystems.opengl().device().defaultCommandPool().createCommandBuffer();
         try {
@@ -369,7 +329,6 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
             inFlight.unpublishedSourceOutput = previous;
         } finally {
             copy.destroy();
-            PerformanceTracker.pop(PerformanceTracker.GL_INTEROP_FLIP);
         }
     }
 
@@ -385,14 +344,11 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
             builtLayout = null;
             throw error;
         }
-        FrameGeneration.invalidateHistory();
     }
 
     private void processInputResources(FrameResourcesSet inFlight, DispatchResource dispatchResource) {
-        inFlight.awaitCaptureRelease();
         String motionVectorPreprocessingFunction =
                 SRWorkModeManager.getCurrentState().motionVectorPreprocessingFunction();
-        PerformanceTracker.push(PerformanceTracker.GL_INPUT_CONVERT);
         try {
             InputResourceSet inputs = dispatchResource.resources();
             InteropResourcesPreprocessor.processInputTextures(
@@ -429,7 +385,6 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
                 }
             }
         } finally {
-            PerformanceTracker.pop(PerformanceTracker.GL_INPUT_CONVERT);
         }
     }
 
@@ -447,75 +402,6 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
         return resources.resourceTypes().stream()
                 .mapToInt(type -> type.isInput() ? GL_LAYOUT_SHADER_READ_ONLY_EXT : GL_LAYOUT_GENERAL_EXT)
                 .toArray();
-    }
-
-    private void publishCaptureInputs(
-            FrameResourcesSet inFlight,
-            DispatchResource dispatchResource
-    ) {
-        if (!PresentationBackendManager.isVulkanPresentationRequested()
-                || !FrameCaptureManager.isInitialized()
-                // Real-only presentation does not consume these borrowed textures.
-                || !FrameGeneration.isFrameGenerationEnabled()
-                || dispatchResource.resources() == null) {
-            return;
-        }
-
-        boolean hasDepth = inFlight.has(Depth) && dispatchResource.resources().has(InputResourceType.Depth);
-        boolean hasMotionVectors = inFlight.has(MotionVectors)
-                && dispatchResource.resources().has(InputResourceType.MotionVectors);
-        if (!hasDepth && !hasMotionVectors) {
-            return;
-        }
-
-        if (!flipInteropResourcesY) {
-            // Keep the shared upscaler inputs untouched; only FG gets the capture copies' Y correction.
-            InputResourceSet inputs = dispatchResource.resources();
-            FrameCaptureManager.captureCopiedVulkanInputs(
-                    dispatchResource.frameCount(),
-                    hasDepth ? inputs.get(InputResourceType.Depth) : null,
-                    hasMotionVectors ? inputs.get(InputResourceType.MotionVectors) : null
-            );
-            return;
-        }
-
-        FrameResources captureFrame = FrameCaptureManager.captureVulkanInputs(
-                dispatchResource.frameCount(),
-                hasDepth ? inFlight.vulkan(Depth) : null,
-                hasDepth ? inFlight.openGl(Depth) : null,
-                hasDepth ? inFlight.captureDepthReady : null,
-                hasDepth ? inFlight.captureDepthRelease : null,
-                hasMotionVectors ? inFlight.vulkan(MotionVectors) : null,
-                hasMotionVectors ? inFlight.openGl(MotionVectors) : null,
-                hasMotionVectors ? inFlight.captureMotionReady : null,
-                hasMotionVectors ? inFlight.captureMotionRelease : null
-        );
-        if (captureFrame == null) {
-            return;
-        }
-
-        boolean borrowedDepth = hasDepth && captureFrame.hasDepth();
-        boolean borrowedMotionVectors = hasMotionVectors && captureFrame.hasMotionVector();
-        if (borrowedDepth || borrowedMotionVectors) {
-            inFlight.captureInputsFrame = captureFrame;
-        }
-        if (borrowedDepth) {
-            inFlight.captureDepthReady.signalVulkan(
-                    new int[]{Math.toIntExact(inFlight.openGl(Depth).handle())},
-                    new int[0],
-                    new int[]{GL_LAYOUT_SHADER_READ_ONLY_EXT}
-            );
-            inFlight.captureDepthPending = true;
-        }
-        if (borrowedMotionVectors) {
-            inFlight.captureMotionReady.signalVulkan(
-                    new int[]{Math.toIntExact(inFlight.openGl(MotionVectors).handle())},
-                    new int[0],
-                    new int[]{GL_LAYOUT_SHADER_READ_ONLY_EXT}
-            );
-            inFlight.captureMotionPending = true;
-        }
-
     }
 
     private void recordSupplementalTransfer(ICommandBuffer commandBuffer, InteropResourceType type,
@@ -540,16 +426,8 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
 
         public VkGlInteropSemaphore glFinish;
         public VkGlInteropSemaphore upscaleVkFinish;
-        public VkGlInteropSemaphore captureDepthReady;
-        public VkGlInteropSemaphore captureDepthRelease;
-        public VkGlInteropSemaphore captureMotionReady;
-        public VkGlInteropSemaphore captureMotionRelease;
         public VulkanCommandBuffer commandBuffer;
         public long fence;
-
-        private boolean captureDepthPending;
-        private boolean captureMotionPending;
-        private FrameResources captureInputsFrame;
 
         public boolean has(InteropResourceType type) {
             return vulkanTextures.containsKey(type);
@@ -568,7 +446,6 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
         }
 
         public void destroy() {
-            awaitCaptureRelease();
             if (sourceOutputGlTexture != null) {
                 sourceOutputGlTexture.destroy();
                 sourceOutputGlTexture = null;
@@ -594,22 +471,6 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
             if (upscaleVkFinish != null) {
                 upscaleVkFinish.destroy();
                 upscaleVkFinish = null;
-            }
-            if (captureDepthReady != null) {
-                captureDepthReady.destroy();
-                captureDepthReady = null;
-            }
-            if (captureDepthRelease != null) {
-                captureDepthRelease.destroy();
-                captureDepthRelease = null;
-            }
-            if (captureMotionReady != null) {
-                captureMotionReady.destroy();
-                captureMotionReady = null;
-            }
-            if (captureMotionRelease != null) {
-                captureMotionRelease.destroy();
-                captureMotionRelease = null;
             }
         }
 
@@ -657,43 +518,7 @@ public final class OpenGLToVulkanInterop implements InteropImplementation<Vulkan
 
             this.glFinish = VkGlInteropSemaphore.create(vkDevice);
             this.upscaleVkFinish = VkGlInteropSemaphore.create(vkDevice);
-            if (PresentationBackendManager.isVulkanPresentationRequested()) {
-                this.captureDepthReady = VkGlInteropSemaphore.create(vkDevice);
-                this.captureDepthRelease = VkGlInteropSemaphore.create(vkDevice);
-                this.captureMotionReady = VkGlInteropSemaphore.create(vkDevice);
-                this.captureMotionRelease = VkGlInteropSemaphore.create(vkDevice);
-            }
         }
 
-        private void awaitCaptureRelease() {
-            if ((captureDepthPending || captureMotionPending) && captureInputsFrame == null) {
-                throw new IllegalStateException(
-                        "Borrowed interop inputs are pending without a capture frame"
-                );
-            }
-            if (captureInputsFrame != null
-                    && (captureDepthPending || captureMotionPending)) {
-                captureInputsFrame.awaitBorrowedInputReleaseSubmission();
-            }
-            if (captureDepthPending && captureDepthRelease != null && openGl(Depth) != null) {
-                captureDepthRelease.waitVulkanSignal(
-                        new int[]{Math.toIntExact(openGl(Depth).handle())},
-                        new int[0],
-                        new int[]{GL_LAYOUT_TRANSFER_DST_EXT}
-                );
-                captureDepthPending = false;
-            }
-            if (captureMotionPending && captureMotionRelease != null && openGl(MotionVectors) != null) {
-                captureMotionRelease.waitVulkanSignal(
-                        new int[]{Math.toIntExact(openGl(MotionVectors).handle())},
-                        new int[0],
-                        new int[]{GL_LAYOUT_TRANSFER_DST_EXT}
-                );
-                captureMotionPending = false;
-            }
-            if (!captureDepthPending && !captureMotionPending) {
-                captureInputsFrame = null;
-            }
-        }
     }
 }

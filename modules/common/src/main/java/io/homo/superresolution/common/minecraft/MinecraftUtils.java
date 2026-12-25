@@ -26,69 +26,31 @@ import net.minecraft.client.gui.screens.Screen;
 
 public class MinecraftUtils {
     public static void resize(){
-        #if MC_VER > MC_1_21_11
-        Minecraft.getInstance().resizeGui();
-        Minecraft.getInstance().gameRenderer.resize(
-                MinecraftWindow.getWindowWidth(),
-                MinecraftWindow.getWindowHeight()
-        );
-        #else
         Minecraft.getInstance().resizeDisplay();
-        #endif
     }
 
     public static void setScreen(Screen screen){
-        #if MC_VER > MC_26_1_2
-        Minecraft.getInstance().gui.setScreen(screen);
-        #else
         Minecraft.getInstance().setScreen(screen);
-        #endif
     }
 
     public static Screen getScreen(){
-        #if MC_VER > MC_26_1_2
-        return Minecraft.getInstance().gui.screen();
-        #else
         return Minecraft.getInstance().screen;
-        #endif
     }
 
     public static Camera getCamera(){
-        #if MC_VER > MC_26_1_2
-        return Minecraft.getInstance().gameRenderer.mainCamera();
-        #else
         return Minecraft.getInstance().gameRenderer.getMainCamera();
-        #endif
     }
 
     public static Object getFrameBufferCache(){
-        #if MC_VER > MC_26_1_2
-        try {
-            return io.homo.superresolution.common.minecraft.MinecraftRenderTargetUtil.cachedFrameBufferCacheField.get(io.homo.superresolution.common.minecraft.MinecraftRenderTargetUtil.cachedGpuDeviceBackendField.get(RenderSystem.getDevice()));
-        } catch(Throwable t){
-            return null;
-        }
-        #else
         return Minecraft.getInstance().getMainRenderTarget();
-        #endif
     }
 
     public static RenderTarget getMainRenderTarget(){
-        #if MC_VER > MC_26_1_2
-        return Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        #else
         return Minecraft.getInstance().getMainRenderTarget();
-        #endif
     }
 
     public static float getCameraFar(){
-        #if MC_VER > MC_26_1_2
-        return Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.depthFar;
-        #elif MC_VER > MC_1_21_11
-        return Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.cameraRenderState.depthFar;
-        #else
         return Minecraft.getInstance().gameRenderer.getDepthFar();
-        #endif
     }
 
     public static float getCameraNear(){
@@ -100,11 +62,7 @@ public class MinecraftUtils {
     }
 
     private static int _getFramerateLimit() {
-        #if MC_VER >= MC_1_21_11
-        return Minecraft.getInstance().getFramerateLimitTracker().getFramerateLimit();
-        #else
         return Minecraft.getInstance().level == null && (Minecraft.getInstance().screen != null || Minecraft.getInstance().getOverlay() != null) ? 60 : Minecraft.getInstance().getWindow().getFramerateLimit();
-        #endif
     }
 
     public static int getFramerateLimit() {
