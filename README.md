@@ -1,76 +1,67 @@
-<div align="center"><img src="https://raw.githubusercontent.com/IReallyWantToSleep/superresolution/refs/heads/dev/modules/common/src/main/resources/assets/super_resolution/textures/gui/logo.png" width="130"/></div>
-<div align="center"><img src="https://img.shields.io/github/forks/187J3X1-114514/superresolution"/>
-<img src="https://img.shields.io/github/stars/187J3X1-114514/superresolution"/>
-<img src="https://img.shields.io/github/license/187J3X1-114514/superresolution"/>
-<img src="https://img.shields.io/github/issues/187J3X1-114514/superresolution"/></div>
+# Fishtank Upscaler
 
-<div align="center">
-<h1>Super Resolution</h1>
-<a href="docs/README_EN.md">English</a> / <a href="docs/README_JP.md">日本語</a> / <a href="README.md">简体中文</a>
-</div>
+FSR 3.1 upscaling and anti-aliasing for Iris shader packs, on Minecraft 1.21.1 with NeoForge and 64-bit Linux.
 
-----
+This is an unofficial, much smaller fork of [Super Resolution](https://github.com/IReallyWantToSleep/superresolution) by 187J3X1. It supports one upscaler and a short list of fixed presets, and it corrects a rounding mistake in the FSR library that Super Resolution ships. If you want other upscalers, frame generation, Windows, Fabric or another Minecraft version, use Super Resolution.
 
-在Minecraft中内置超分辨率算法，以提升性能/画质
+It is not affiliated with or endorsed by the Super Resolution authors, AMD, Mojang or NeoForge.
 
-# 支持的算法
+## Status
 
-* FSR1
-* FSR2
-* FSR3
-* SGSR2
-* SGSR1
-* DLSS
-* XeSS
+**Source preview. There is no download yet, and this reduced version has not been started in the game yet.**
 
-# 其它功能
+| What | State |
+|---|---|
+| Corrected FSR library with the original Super Resolution 0.9.3-alpha.2 mod | Run in the game on one AMD RDNA 4 card with Mesa's RADV driver |
+| This reduced mod | Compiles against Minecraft 1.21.1, NeoForge and Iris. Unit tests pass. All its mixins apply to the real game and Iris classes in an offline check. It loads the original core library and the corrected FSR library and finds FSR 3.1.4 in them |
+| This reduced mod in a running game | Not tested yet |
+| A complete Gradle build and a rebuild of the reduced native libraries | Not done yet |
 
-* 光影包内的超分辨率支持，[文档](https://sr.187j3x1-114514.org/docs/Shaderpack-Interface-documentation/)
+## Presets
 
-# 兼容性
+| Preset | Render scale | State |
+|---|---|---|
+| Off | – | Available |
+| Native AA | 1x (anti-aliasing only) | Available |
+| Quality | 1.5x | Available, with known trails behind moving objects |
+| Balanced | 1.7x | Not offered until tested |
+| Performance | 2x | Not offered until tested |
+| Ultra Performance | 3x | Not offered until tested |
 
-* 钠 正常工作
-* Iris 正常工作
-* 遥远的地平线(Distant Horizons) 正常工作
-* Embeddium 正常工作
-* Voxy 正常工作
-* OptiFine 不支持
+There are no custom ratios. [docs/PRESETS.md](docs/PRESETS.md) says what was tested, what is wrong with each preset, and how a preset becomes available.
 
-# 要求
+## Requirements
 
-## 系统要求
+- Minecraft 1.21.1 with NeoForge 21.1
+- 64-bit x86 Linux
+- A graphics driver with OpenGL 4.6, `GL_EXT_memory_object`, `GL_EXT_semaphore`, and Vulkan 1.2 or newer
+- Iris 1.8 for NeoForge, and a shader pack that supports Super Resolution
 
-* Windows 10/11 x64
-* Linux x64
+Without a supporting shader pack the mod does nothing. Vanilla rendering is not upscaled. Shader pack authors can use Super Resolution's [shader pack interface](https://sr.187j3x1-114514.org/docs/Shaderpack-Interface-documentation/), which this fork keeps.
 
-### 关于安卓（移动）设备
+## Use
 
-我们永远不会支持安卓（移动）设备
+Open **Mods → Fishtank Upscaler → Config** and choose Off or a preset. The shader pack reloads after a change.
 
-## 显卡要求
+The mod keeps Super Resolution's mod id (`super_resolution`) and its settings file, so shader packs and other mods still find it. Do not install both. If an old settings file asks for something this fork does not have, that one setting changes to Quality or FSR 3.1 and the rest stays.
 
-### 推荐
+NeoForge's early loading window is turned off on first start because it creates an OpenGL context that is too old. The game then asks to be started again.
 
-* 支持OpenGL版本 4.3 及以上
-* 支持OpenGL扩展 `GL_ARB_direct_state_access` `GL_ARB_gl_spirv` `GL_ARB_clear_texture` `GL_EXT_memory_object` `GL_EXT_semaphore`
-* 支持Vulkan版本 >= 1.2
+## Known limits
 
-### 最低
+- Fast objects can leave trails, more so at Quality. How much depends on the motion data the shader pack provides.
+- FSR softens the picture. Sharpening is set by the settings file or a companion mod, not on the settings screen.
+- HDR output, Distant Horizons, NVIDIA and Intel cards, and other shader packs' upscaling support are untested here.
+- No speed figures are published, because none were measured at normal screen sizes.
 
-* 支持OpenGL版本 4.1 及以上
+## Documentation
 
-# 有问题？
+- [Presets and test status](docs/PRESETS.md)
+- [Building](docs/BUILDING.md)
+- [What is in this repository and what is not](docs/SCOPE.md)
+- [The FSR library fix](docs/FSR-FIX.md)
+- [Notices and changes from Super Resolution](NOTICE.md)
 
-在[这里](https://github.com/187J3X1-114514/superresolution/issues)打开一个issue
+## Licence
 
-# 赞助
-
-如果SR对你有帮助，并且你想支持我们的开发，欢迎来[爱发电](https://ifdian.net/a/X187J3X1)支持我们
-
----
-
-# 许可证
-
-* 模组本身使用GPL-3.0
-* 本机库使用LGPL-3.0
-* 本软件包含 NVIDIA Corporation 提供的源代码
+The mod is [GPL-3.0-or-later](LICENSE). The native code in `modules/native` is [LGPL-3.0](modules/native/LICENSE_NATIVE). The AMD FidelityFX SDK is used under [its own MIT licence](modules/native/cpp/LICENSE-FFXSDK.txt). Report problems with this fork [here](https://github.com/jheinem1/fishtank-upscaler/issues), not to Super Resolution.
