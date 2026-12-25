@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")"
+
+# Downloads the prebuilt glslang archives and applies patches/ to the FidelityFX SDK.
+python3 init.py
 
 export CC=clang
 export CXX=clang++
@@ -64,18 +68,15 @@ if [ -x "${FFX_SC_BIN}" ]; then
   echo "[native] using prebuilt FidelityFX_SC: ${FFX_SC_BIN}"
 fi
 
-CMAKE_COMMON_ARGS=(
-  -G "Ninja" -S . -B buildLinux
-  -DCMAKE_C_COMPILER=${CC} -DCMAKE_CXX_COMPILER=${CXX}
-  -DSR_FSR=ON -DSR_XESS=OFF -DSR_NGX=ON
-  -DFFX_SC_NUM_THREADS="${FFX_SC_THREADS}"
+SRLIB_VERSION="${SRLIB_VERSION:-$(date -u +%Y%m%d_%H%M%S)}"
+
+rm -rf buildLinux
+cmake -G "Ninja" -S . -B buildLinux \
+  -DCMAKE_C_COMPILER=${CC} -DCMAKE_CXX_COMPILER=${CXX} \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DSRLIB_VERSION="${SRLIB_VERSION}" \
+  -DFFX_SC_NUM_THREADS="${FFX_SC_THREADS}" \
   -DFFX_SC_JOB_POOL_SIZE="${FFX_SC_POOL}"
-)
+cmake --build buildLinux -- -j${JOBS} SR_MAIN_LIB SR_FSR_LIB
 
-rm -rf buildLinux
-cmake "${CMAKE_COMMON_ARGS[@]}" -DCMAKE_BUILD_TYPE=Debug
-cmake --build buildLinux --config Debug -- -j${JOBS}
-
-rm -rf buildLinux
-cmake "${CMAKE_COMMON_ARGS[@]}" -DCMAKE_BUILD_TYPE=Release
-cmake --build buildLinux --config Release -- -j${JOBS}
+ls -l output/lib/libSuperResolution*+linux64+release.so

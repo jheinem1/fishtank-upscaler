@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.15)
 project(SuperResolutionNativeMain)
 
 set(THIRD_PARTY_DIR "${PROJECT_SOURCE_DIR}/third_party")
-set(FT_DIR "${THIRD_PARTY_DIR}/freetype")
 set(GLSLANG_DIR "${THIRD_PARTY_DIR}/glslang")
 
 include_directories(
@@ -23,7 +22,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Android")
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     add_definitions(-DON_MACOS)
 else()
-    message(FATAL_ERROR "不支持的平台: ${CMAKE_SYSTEM_NAME}")
+    message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
 endif()
 if(MSVC)
     add_compile_options(/utf-8 /ZI)
@@ -32,16 +31,13 @@ endif()
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
-#add freetype
-add_subdirectory("${FT_DIR}")
-
 # Link the glslang archives downloaded by init.py instead of rebuilding glslang.
 set(GLSLANG_PREBUILT_ROOT "${CMAKE_CURRENT_LIST_DIR}/../prebuilt/glslang")
 set(GLSLANG_COMMIT_HASH_FILE "${GLSLANG_PREBUILT_ROOT}/commit-hash.txt")
 if(NOT EXISTS "${GLSLANG_COMMIT_HASH_FILE}")
     message(FATAL_ERROR
-        "未找到 glslang 提交哈希文件: ${GLSLANG_COMMIT_HASH_FILE}\n"
-        "请先在 modules/native/cpp 目录运行 python init.py。"
+        "glslang commit hash file not found: ${GLSLANG_COMMIT_HASH_FILE}\n"
+        "Run python3 init.py in modules/native/cpp first."
     )
 endif()
 
@@ -49,7 +45,7 @@ file(STRINGS "${GLSLANG_COMMIT_HASH_FILE}" GLSLANG_PREBUILT_COMMIT_HASH LIMIT_CO
 string(STRIP "${GLSLANG_PREBUILT_COMMIT_HASH}" GLSLANG_PREBUILT_COMMIT_HASH)
 if(GLSLANG_PREBUILT_COMMIT_HASH STREQUAL "")
     message(FATAL_ERROR
-        "glslang 提交哈希文件为空: ${GLSLANG_COMMIT_HASH_FILE}"
+        "glslang commit hash file is empty: ${GLSLANG_COMMIT_HASH_FILE}"
     )
 endif()
 
@@ -69,7 +65,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")
     set(GLSLANG_LIBRARY_DEBUG_SUFFIX "")
 else()
     message(FATAL_ERROR
-        "glslang 预编译库不支持平台: ${CMAKE_SYSTEM_NAME}"
+        "No prebuilt glslang for platform: ${CMAKE_SYSTEM_NAME}"
     )
 endif()
 
@@ -123,9 +119,9 @@ endforeach()
 if(GLSLANG_MISSING_FILES)
     list(JOIN GLSLANG_MISSING_FILES "\n  " GLSLANG_MISSING_FILES_TEXT)
     message(FATAL_ERROR
-        "glslang ${GLSLANG_PREBUILT_COMMIT_HASH} 的预编译文件不完整:\n"
+        "glslang ${GLSLANG_PREBUILT_COMMIT_HASH} prebuilt files are incomplete:\n"
         "  ${GLSLANG_MISSING_FILES_TEXT}\n"
-        "请重新运行 modules/native/cpp/init.py。"
+        "Run modules/native/cpp/init.py again."
     )
 endif()
 
@@ -156,12 +152,11 @@ target_link_libraries(sr_glslang_prebuilt INTERFACE
     sr_glslang_spirv_tools_opt
     sr_glslang_spirv_tools
 )
-message(STATUS "glslang 预编译库: ${GLSLANG_PREBUILT_DIR}")
+message(STATUS "glslang prebuilt library: ${GLSLANG_PREBUILT_DIR}")
 
 #add source files
 aux_source_directory(${PROJECT_SOURCE_DIR}/src ALL_SRC)
-aux_source_directory(${PROJECT_SOURCE_DIR}/src/nvg NVG_SRC)
-add_library(SR_MAIN_LIB SHARED ${ALL_SRC} ${NVG_SRC})
+add_library(SR_MAIN_LIB SHARED ${ALL_SRC})
 target_compile_definitions(SR_MAIN_LIB PRIVATE SRLIB_VERSION="${SRLIB_VERSION}")
 if(WIN32)
     set_target_properties(SR_MAIN_LIB PROPERTIES OUTPUT_NAME "libSuperResolution+${LIB_PLATFORM}+${SR_BUILD_TYPE}")
@@ -170,7 +165,6 @@ else()
 endif()
 target_link_libraries(SR_MAIN_LIB
     sr_glslang_prebuilt
-    freetype
 )
 if(NOT WIN32)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")

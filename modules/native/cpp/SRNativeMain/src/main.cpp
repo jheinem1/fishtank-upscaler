@@ -1,7 +1,6 @@
 #include <cmath>
 #include "utils.h"
 #include "io_homo_superresolution_core_SuperResolutionNative.h"
-#include "nvg/nanovg_cpp.h"
 
 
 JNIEXPORT jstring JNICALL Java_io_homo_superresolution_core_SuperResolutionNative_getVersionInfo(JNIEnv *env, jclass) {

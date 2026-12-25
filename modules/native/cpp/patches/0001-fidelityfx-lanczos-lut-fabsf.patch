@@ -1,0 +1,26 @@
+diff --git a/src/components/fsr2/ffx_fsr2.cpp b/src/components/fsr2/ffx_fsr2.cpp
+index 7ce44aa..c7962fd 100644
+--- a/src/components/fsr2/ffx_fsr2.cpp
++++ b/src/components/fsr2/ffx_fsr2.cpp
+@@ -170,7 +170,7 @@ typedef union Fsr2SecondaryUnion {
+ // Lanczos
+ static float lanczos2(float value)
+ {
+-    return abs(value) < FFX_EPSILON ? 1.f : (sinf(FFX_PI * value) / (FFX_PI * value)) * (sinf(0.5f * FFX_PI * value) / (0.5f * FFX_PI * value));
++    return fabsf(value) < FFX_EPSILON ? 1.f : (sinf(FFX_PI * value) / (FFX_PI * value)) * (sinf(0.5f * FFX_PI * value) / (0.5f * FFX_PI * value));
+ }
+ 
+ // Calculate halton number for index and base.
+diff --git a/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp b/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp
+index cea621d..63369ad 100644
+--- a/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp
++++ b/src/components/fsr3upscaler/ffx_fsr3upscaler.cpp
+@@ -163,7 +163,7 @@ typedef union Fsr3UpscalerSecondaryUnion {
+ // Lanczos
+ static float lanczos2(float value)
+ {
+-    return abs(value) < FFX_EPSILON ? 1.f : (sinf(FFX_PI * value) / (FFX_PI * value)) * (sinf(0.5f * FFX_PI * value) / (0.5f * FFX_PI * value));
++    return fabsf(value) < FFX_EPSILON ? 1.f : (sinf(FFX_PI * value) / (FFX_PI * value)) * (sinf(0.5f * FFX_PI * value) / (0.5f * FFX_PI * value));
+ }
+ 
+ // Calculate halton number for index and base.

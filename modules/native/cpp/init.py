@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -13,15 +14,14 @@ GLSLANG_RELEASE_BASE_URL = (
     "https://github.com/187J3X1-114514/glslang-prebuilt/releases/download"
 )
 GLSLANG_PACKAGES = (
-    ("windows-x86_64", "release", "glslang-windows-release.zip"),
-    ("windows-x86_64", "debug", "glslang-windows-debug.zip"),
     ("linux-x86_64", "release", "glslang-linux-release.zip"),
-    ("linux-x86_64", "debug", "glslang-linux-debug.zip"),
 )
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 GLSLANG_PREBUILT_ROOT = SCRIPT_DIR / "prebuilt" / "glslang"
 GLSLANG_COMMIT_HASH_FILE = GLSLANG_PREBUILT_ROOT / "commit-hash.txt"
+
+SDK_DIR = SCRIPT_DIR / "SRNativeFSR" / "SDK"
 
 GLSLANG_LIBRARIES = (
     "GenericCodeGen",
@@ -36,18 +36,10 @@ GLSLANG_LIBRARIES = (
 
 
 def expected_files(platform: str, config: str) -> tuple[str, ...]:
-    if platform.startswith("windows-"):
-        debug_suffix = "d" if config == "debug" else ""
-        libraries = tuple(
-            f"lib/{library}{debug_suffix}.lib"
-            for library in GLSLANG_LIBRARIES
-        )
-    else:
-        libraries = tuple(
-            f"lib/lib{library}.a"
-            for library in GLSLANG_LIBRARIES
-        )
-    return libraries
+    return tuple(
+        f"lib/lib{library}.a"
+        for library in GLSLANG_LIBRARIES
+    )
 
 
 def missing_files(
@@ -62,7 +54,7 @@ def missing_files(
 
 def download_file(url: str, destination: Path) -> None:
     request = urllib.request.Request(
-        url, headers={"User-Agent": "SuperResolution-init"}
+        url, headers={"User-Agent": "fishtank-upscaler-init"}
     )
     with urllib.request.urlopen(request, timeout=60) as response:
         total_size = int(response.headers.get("Content-Length", 0))
@@ -168,6 +160,26 @@ def install_package(
             shutil.rmtree(extract_dir)
 
 
+def apply_sdk_patches() -> None:
+    """Apply patches/*.patch to the FidelityFX SDK submodule, once."""
+    if not (SDK_DIR / "CMakeLists.txt").is_file():
+        raise RuntimeError(
+            "The FidelityFX SDK submodule is missing. Run: "
+            "git submodule update --init modules/native/cpp/SRNativeFSR/SDK"
+        )
+    for patch in sorted((SCRIPT_DIR / "patches").glob("*.patch")):
+        def git_apply(*options: str) -> bool:
+            command = ["git", "-C", str(SDK_DIR), "apply", *options, str(patch)]
+            return subprocess.run(command, capture_output=True).returncode == 0
+
+        if git_apply("--check", "--reverse"):
+            print(f"{patch.name}: already applied")
+        elif git_apply("--check") and git_apply():
+            print(f"{patch.name}: applied")
+        else:
+            raise RuntimeError(f"{patch.name} does not fit the SDK checkout")
+
+
 def write_commit_hash_file() -> None:
     temporary_commit_hash_file = GLSLANG_COMMIT_HASH_FILE.with_suffix(
         ".txt.tmp"
@@ -186,11 +198,12 @@ def main() -> int:
         for platform, config, package_name in GLSLANG_PACKAGES:
             install_package(platform, config, package_name)
         write_commit_hash_file()
+        apply_sdk_patches()
     except Exception as error:
-        print(f"Failed to initialize glslang: {error}", file=sys.stderr)
+        print(f"Failed to prepare the native build: {error}", file=sys.stderr)
         return 1
 
-    print("glslang initialization complete.")
+    print("Native build inputs are ready.")
     return 0
 
 
